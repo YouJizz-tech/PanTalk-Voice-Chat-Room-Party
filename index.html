@@ -1,430 +1,175 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" dir="ltr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PanTalk - Voice Chat Rooms & Party</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css" />
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="firebase-config.js"></script>
 </head>
 <body>
-  <div class="mobile-shell">
-
-    <!-- ================= 1. LAYAR LOGIN & ONBOARDING PROFIL ================= -->
-    <section id="screen-auth" class="screen active">
-      <div class="auth-overlay">
-        <!-- LANGKAH A: PILIHAN LOGIN (GOOGLE, FACEBOOK, TELEPON) -->
-        <div id="auth-step-login" class="auth-box">
-          <div class="app-logo">
-            <img src="assets/logo-pantalk.jpg" alt="PanTalk" class="auth-logo-img">
-            <h1>PanTalk</h1>
-            <p id="t-tagline">Voice Chat Room&amp;Party</p>
-          </div>
-
-          <!-- TABEL OPSI LOGIN UTAMA (GOOGLE, FACEBOOK, TELEPON) -->
-          <div id="social-login-table" class="social-login-table">
-            <button type="button" class="btn-social btn-google" onclick="loginWithGoogle()">
-              <span class="soc-icon">G</span>
-              <span id="t-btn-google">Masuk dengan Google</span>
-            </button>
-
-            <button type="button" class="btn-social btn-facebook" onclick="loginWithFacebook()">
-              <span class="soc-icon">f</span>
-              <span id="t-btn-fb">Masuk dengan Facebook</span>
-            </button>
-
-            <button type="button" class="btn-social btn-phone" onclick="togglePhoneForm(true)">
-              <span class="soc-icon">📱</span>
-              <span id="t-btn-phone">Masuk dengan Telepon</span>
-            </button>
-          </div>
-
-          <!-- TABEL KHUSUS LOGIN TELEPON (KODE NEGARA + NOMOR + SEND OTP + KOLOM OTP) -->
-          <div id="phone-otp-box" class="phone-box hidden">
-            <div class="phone-box-title" id="t-phone-title">📱 Login Nomor Telepon</div>
-
-            <!-- Baris 1: Pilih Kode Negara & Input Nomor HP -->
-            <div class="phone-input-row">
-              <select id="phone-country-code" class="country-code-select">
-                <option value="+62" data-cc="ID">🇮🇩 +62</option>
-                <option value="+966" data-cc="SA">🇸🇦 +966</option>
-                <option value="+971" data-cc="AE">🇦🇪 +971</option>
-                <option value="+20" data-cc="EG">🇪🇬 +20</option>
-                <option value="+965" data-cc="KW">🇰🇼 +965</option>
-                <option value="+974" data-cc="QA">🇶🇦 +974</option>
-                <option value="+973" data-cc="BH">🇧🇭 +973</option>
-                <option value="+968" data-cc="OM">🇴🇲 +968</option>
-                <option value="+962" data-cc="JO">🇯🇴 +962</option>
-                <option value="+852" data-cc="HK">🇭🇰 +852</option>
-                <option value="+60" data-cc="MY">🇲🇾 +60</option>
-                <option value="+65" data-cc="SG">🇸🇬 +65</option>
-                <option value="+886" data-cc="TW">🇹🇼 +886</option>
-                <option value="+1" data-cc="US">🇺🇸 +1</option>
-              </select>
-              <input type="tel" id="phone-number-input" placeholder="81234567890">
-            </div>
-
-            <!-- Baris 2: Kolom Isi Kode OTP & Tombol Send OTP -->
-            <div class="phone-input-row" style="margin-top:9px;">
-              <input type="number" id="otp-code-input" placeholder="Kode OTP (6 Digit)">
-              <button type="button" onclick="sendPhoneOTP()" id="t-send-otp" class="btn-send-otp">Send OTP</button>
-            </div>
-
-            <!-- Baris 3: Tombol Verifikasi OTP -->
-            <button type="button" onclick="verifyPhoneOTP()" id="t-verify-otp" class="primary-btn" style="width:100%;margin-top:10px;">
-              Verifikasi &amp; Masuk
-            </button>
-
-            <div id="recaptcha-container" style="margin-top:8px;display:flex;justify-content:center;"></div>
-            <button type="button" class="btn-link-cancel" onclick="togglePhoneForm(false)" id="t-cancel-phone">&larr; Kembali ke Pilihan Login</button>
-          </div>
-
-          <!-- Centang Bulat Kebijakan & Policy -->
-          <label class="policy-check-row">
-            <input type="checkbox" id="agree-policy-check" checked>
-            <span class="custom-radio-dot"></span>
-            <span class="policy-text">
-              <span id="t-policy-prefix">Saya telah menyetujui persyaratan</span>
-              <a href="javascript:void(0)" onclick="openPolicyModal()" id="t-policy-link">Kebijakan dan Policy &gt;&gt;</a>
-            </span>
-          </label>
-          <p id="auth-error" class="error-text"></p>
+  <!-- LAYAR LOGIN -->
+  <section id="auth-screen" class="screen active">
+    <div class="auth-overlay"></div>
+    <div class="auth-container">
+      <div class="brand-header">
+        <div class="logo-frame">
+          <img src="assets/logo-pantalk.jpg" alt="PanTalk Logo" class="app-logo" />
         </div>
-
-        <!-- LANGKAH B: LENGKAPI PROFIL BARU -->
-        <div id="auth-step-profile" class="auth-box hidden">
-          <h2 id="t-setup-title" style="color:#34d399;margin-bottom:4px;">Lengkapi Profil</h2>
-          <p id="t-setup-sub" style="font-size:12px;color:#94a3b8;margin-bottom:14px;">Atur identitas akun PanTalk kamu</p>
-
-          <!-- Bingkai Kotak Foto Profil Neon (Ketuk tengah untuk Camera / Gallery, tanpa ikon kamera) -->
-          <div class="avatar-square-frame" onclick="openAvatarPickerSheet('setup')">
-            <img id="setup-avatar-preview" src="assets/logo-pantalk.jpg" alt="Foto Profil">
-          </div>
-
-          <form id="profile-setup-form" class="setup-form-grid" onsubmit="saveNewUserProfile(event)">
-            <div class="form-field">
-              <label id="t-lbl-name">Nama</label>
-              <input type="text" id="setup-name" required placeholder="Masukkan nama panggilan">
-            </div>
-
-            <div class="form-field">
-              <label id="t-lbl-dob">Tanggal Lahir</label>
-              <input type="date" id="setup-dob" required>
-            </div>
-
-            <div class="form-field">
-              <label id="t-lbl-country">Country</label>
-              <select id="setup-country">
-                <option value="Indonesia">🇮🇩 Indonesia</option>
-                <option value="Saudi Arabia">🇸🇦 Saudi Arabia</option>
-                <option value="United Arab Emirates">🇦🇪 United Arab Emirates</option>
-                <option value="Egypt">🇪🇬 Egypt</option>
-                <option value="Kuwait">🇰🇼 Kuwait</option>
-                <option value="Qatar">🇶🇦 Qatar</option>
-                <option value="Hong Kong">🇭🇰 Hong Kong</option>
-                <option value="Malaysia">🇲🇾 Malaysia</option>
-                <option value="Singapore">🇸🇬 Singapore</option>
-                <option value="Global">🌐 Global / Other</option>
-              </select>
-            </div>
-
-            <div class="form-field">
-              <label id="t-lbl-gender">Gender</label>
-              <div class="gender-radio-group">
-                <label class="gender-pill">
-                  <input type="radio" name="setup-gender" value="Pria" checked>
-                  <span id="t-gender-male">♂️ Pria</span>
-                </label>
-                <label class="gender-pill">
-                  <input type="radio" name="setup-gender" value="Perempuan">
-                  <span id="t-gender-female">♀️ Perempuan</span>
-                </label>
-              </div>
-            </div>
-
-            <div class="form-field">
-              <label id="t-lbl-invite">Kode Undangan</label>
-              <input type="text" id="setup-invite" placeholder="Opsional">
-            </div>
-
-            <button type="submit" class="primary-btn" id="t-btn-save-profile">Simpan &amp; Masuk PanTalk</button>
-          </form>
-
-          <button type="button" class="btn-link-cancel" onclick="logoutUser()" style="margin-top:12px;">
-            &larr; Kembali ke Halaman Login
-          </button>
-        </div>
+        <h1 class="app-title">PanTalk</h1>
+        <p id="app-subtitle" class="app-subtitle">Voice Chat Rooms & Party</p>
       </div>
-    </section>
 
-    <!-- ================= 2. LAYAR UTAMA (BERANDA 4 TAB) ================= -->
-    <section id="screen-main" class="screen hidden">
-      <div class="main-bg-overlay">
-        <header class="main-header">
-          <div class="brand-mini">
-            <img src="assets/logo-pantalk.jpg" alt="Logo" class="hdr-mini-logo">
-            <span>PanTalk</span>
-          </div>
-          <div class="mini-wallet" onclick="openWalletModal()">
-            <span>🪙 <b id="hdr-coins">0</b></span>
-            <span>💎 <b id="hdr-diamonds">0</b></span>
-            <span class="plus-badge">+</span>
-          </div>
-        </header>
+      <!-- Pilihan Server / Bahasa -->
+      <div class="server-selector">
+        <button type="button" class="srv-btn" data-lang="id">🇮🇩 Indonesia</button>
+        <button type="button" class="srv-btn" data-lang="en">🌐 Global (EN)</button>
+        <button type="button" class="srv-btn" data-lang="ar">🇸🇦 العربية</button>
+      </div>
 
-        <!-- TAB 1: HOME (DAFTAR RUANG SUARA) -->
-        <div id="view-home" class="tab-view active">
-          <button type="button" class="btn-checkin-banner" onclick="openDailyCheckinModal()">
-            📅 Daily Check-in Mingguan (Klaim Hingga 15 Juta Koin!)
-          </button>
+      <!-- Panel Pilihan Metode Login -->
+      <div id="login-methods-box" class="auth-card">
+        <button type="button" id="btn-google-open" class="social-btn google-btn">
+          <span class="btn-icon">G</span>
+          <span id="txt-google-login">Lanjutkan dengan Google</span>
+        </button>
 
-          <div class="section-bar">
-            <h3>🔥 Ruang Suara Aktif</h3>
-            <button type="button" class="create-room-btn" onclick="createNewRoom()">+ Buat Room</button>
-          </div>
-          <div id="room-list" class="room-grid"></div>
+        <button type="button" id="btn-facebook-login" class="social-btn fb-btn">
+          <span class="btn-icon">f</span>
+          <span id="txt-fb-login">Lanjutkan dengan Facebook</span>
+        </button>
+
+        <div class="divider"><span id="txt-or">ATAU</span></div>
+
+        <button type="button" id="btn-show-phone" class="social-btn phone-btn">
+          <span class="btn-icon">📱</span>
+          <span id="txt-phone-login">Masuk dengan Nomor Telepon</span>
+        </button>
+      </div>
+
+      <!-- Panel Pemilih Akun Google In-App (Di Dalam Beranda Login) -->
+      <div id="inapp-google-picker" class="auth-card hidden">
+        <div class="picker-header">
+          <h3 id="txt-choose-google">Pilih Akun Google</h3>
+          <button type="button" id="btn-close-google-picker" class="close-mini">✕</button>
+        </div>
+        <div id="saved-google-accounts" class="saved-accounts-list"></div>
+        <button type="button" id="btn-google-new-account" class="social-btn google-btn">
+          <span class="btn-icon">+</span>
+          <span id="txt-add-google">Gunakan Akun Google Lain</span>
+        </button>
+      </div>
+
+      <!-- Panel Login Telepon & OTP -->
+      <div id="phone-login-box" class="auth-card hidden">
+        <div class="phone-input-group">
+          <select id="country-code" class="country-select">
+            <option value="+62">🇮🇩 +62</option>
+            <option value="+966">🇸🇦 +966</option>
+            <option value="+971">🇦🇪 +971</option>
+            <option value="+852">🇭🇰 +852</option>
+            <option value="+60">🇲🇾 +60</option>
+            <option value="+65">🇸🇬 +65</option>
+            <option value="+20">🇪🇬 +20</option>
+          </select>
+          <input type="tel" id="phone-number" placeholder="81234567890" />
         </div>
 
-        <!-- TAB 2: MOMENT -->
-        <div id="view-moment" class="tab-view hidden">
-          <div class="moment-composer">
-            <input type="text" id="moment-input" placeholder="Bagikan momen hari ini...">
-            <button type="button" onclick="postMoment()">Posting</button>
-          </div>
-          <div id="moment-feed" class="moment-list"></div>
+        <div id="recaptcha-container"></div>
+
+        <button type="button" id="btn-send-otp" class="primary-btn">Kirim Kode OTP</button>
+
+        <div id="otp-verify-group" class="otp-group hidden">
+          <input type="text" id="otp-code" maxlength="6" placeholder="Masukkan 6 digit OTP" />
+          <button type="button" id="btn-verify-otp" class="primary-btn success-btn">Verifikasi & Masuk</button>
         </div>
 
-        <!-- TAB 3: MESSAGE -->
-        <div id="view-message" class="tab-view hidden">
-          <div class="section-bar"><h3>💬 Pesan &amp; Notifikasi</h3></div>
-          <div id="dm-list" class="dm-list">
-            <div class="dm-item">
-              <img src="assets/logo-pantalk.jpg" alt="Tim Resmi" class="dm-avatar-img">
-              <div>
-                <b>Tim Resmi PanTalk</b>
-                <p>Selamat datang! Klaim bonus 400.000 koin &amp; Daily Check-in harianmu.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- TAB 4: PROFIL, DOMPET, BERLIAN & TOKO TEMA -->
-        <div id="view-profile" class="tab-view hidden">
-          <div class="profile-card">
-            <div class="profile-avatar-wrap" onclick="openAvatarPickerSheet('profile')" title="Ketuk untuk ubah foto profil">
-              <img id="prof-avatar-img" src="assets/logo-pantalk.jpg" alt="Avatar">
-              <span class="prof-cam-tag">📷</span>
-            </div>
-            <h2 id="prof-name">User</h2>
-            <p id="prof-uid">ID: 000000</p>
-            <div class="vip-tag">✨ VIP Member</div>
-          </div>
-
-          <div class="wallet-summary-box" onclick="openWalletModal()">
-            <div class="w-box">
-              <span>Koin Emas (Belanja &amp; Game)</span>
-              <h3>🪙 <b id="prof-coins">0</b></h3>
-            </div>
-            <div class="w-box">
-              <span>Berlian (Penghasilan Gift)</span>
-              <h3>💎 <b id="prof-diamonds">0</b></h3>
-            </div>
-          </div>
-
-          <div class="menu-list">
-            <button type="button" onclick="openDailyCheckinModal()">📅 Daily Check-in 7 Hari</button>
-            <button type="button" onclick="openWalletModal()">💳 Dompet &amp; Pembelian Koin</button>
-            <button type="button" onclick="exchangeDiamonds()">💎 Tukar Berlian ke Koin</button>
-            <button type="button" onclick="openRoomThemeStore()">🎨 Toko Tema Ruangan</button>
-            <button type="button" class="logout-btn" onclick="logoutUser()">🚪 Keluar Akun</button>
-          </div>
-        </div>
-
-        <!-- Navigasi Bawah 4 Menu -->
-        <nav class="bottom-nav">
-          <button type="button" class="nav-btn active" onclick="switchMainTab('home', this)">🏠<span>Home</span></button>
-          <button type="button" class="nav-btn" onclick="switchMainTab('moment', this)">🌐<span>Moment</span></button>
-          <button type="button" class="nav-btn" onclick="switchMainTab('message', this)">💬<span>Message</span></button>
-          <button type="button" class="nav-btn" onclick="switchMainTab('profile', this)">👤<span>Profil</span></button>
-        </nav>
+        <button type="button" id="btn-back-login" class="link-btn">← Kembali ke Pilihan Login</button>
       </div>
-    </section>
 
-    <!-- ================= 3. LAYAR RUANG SUARA (VOICE ROOM) ================= -->
-    <section id="screen-room" class="screen hidden" style="background-image:url('assets/theme-default.jpg');">
-      <div class="room-theme-overlay">
-        <header class="room-top">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <img id="active-room-cover" src="assets/logo-pantalk.jpg" alt="Room" class="room-top-cover" onclick="changeCurrentRoomCover()">
-            <div>
-              <span class="live-pill">LIVE</span>
-              <b id="active-room-title">PanTalk Lounge</b>
-              <small id="active-room-id" style="display:block;color:#cbd5e1;font-size:10px;"></small>
-            </div>
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="exit-room-btn" onclick="openRoomThemeStore()">🎨 Tema</button>
-            <button type="button" class="exit-room-btn" onclick="leaveVoiceRoom()">Keluar ✕</button>
-          </div>
-        </header>
-
-        <!-- Grid 8 Kursi Mic -->
-        <div id="seat-grid" class="seat-grid"></div>
-
-        <!-- Banner Animasi Gift Layar Tengah -->
-        <div id="gift-banner-area" class="gift-banner-area"></div>
-
-        <!-- Chat Dalam Room -->
-        <div id="room-chat-box" class="room-chat-box"></div>
-
-        <!-- Kontrol Bawah Room: Chat, Mic, Gift, Game -->
-        <div class="room-footer">
-          <form id="room-chat-form" class="room-chat-form">
-            <input type="text" id="room-chat-input" placeholder="Sapa di room..." required>
-          </form>
-          <button type="button" id="btn-room-mic" class="icon-ctrl" onclick="toggleRoomMic()" disabled>🎙️</button>
-          <button type="button" class="icon-ctrl gift-trigger" onclick="openGiftDrawer()">🎁</button>
-          <button type="button" class="icon-ctrl game-trigger" onclick="openGameDrawer()">🎮</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= 4. DRAWER GIFT ================= -->
-    <div id="gift-drawer" class="sheet-modal hidden">
-      <div class="sheet-header">
-        <span>🎁 Kirim Hadiah (Saldo: 🪙 <b id="gift-wallet-bal">0</b>)</span>
-        <button type="button" onclick="closeAllSheets()">✕</button>
-      </div>
-      <div class="gift-tabs">
-        <button type="button" class="active" onclick="filterGifts('reguler', this)">Reguler</button>
-        <button type="button" onclick="filterGifts('lucky', this)">🍀 Lucky Gift</button>
-        <button type="button" onclick="filterGifts('exclusive', this)">👑 Exclusive</button>
-      </div>
-      <div id="gift-grid" class="gift-grid"></div>
-      <div class="gift-target-bar">
-        <span>Kirim ke:</span>
-        <select id="gift-recipient"></select>
-        <button type="button" class="send-gift-btn" onclick="sendSelectedGift()">Kirim Gift</button>
-      </div>
+      <p class="terms-text">
+        <input type="checkbox" id="agree-terms" checked />
+        <label for="agree-terms" id="txt-terms">Saya menyetujui Ketentuan Layanan & Kebijakan Privasi</label>
+      </p>
     </div>
+  </section>
 
-    <!-- ================= 5. DRAWER GAME HTML5 ================= -->
-    <div id="game-drawer" class="sheet-modal hidden">
-      <div class="sheet-header">
-        <span>🎮 Pusat Mini Game</span>
-        <button type="button" onclick="closeAllSheets()">✕</button>
+  <!-- LAYAR ONBOARDING PROFIL & PEMILIH TANGGAL LAHIR 3 KOLOM -->
+  <section id="onboarding-screen" class="screen hidden">
+    <div class="onboarding-card">
+      <h2 id="txt-setup-profile">Lengkapi Profil Anda</h2>
+
+      <div class="avatar-upload-box">
+        <div class="neon-avatar-frame">
+          <img id="preview-avatar" src="assets/logo-pantalk.jpg" alt="Avatar" />
+        </div>
+        <label for="avatar-file" class="upload-label" id="txt-change-photo">Ganti Foto Profil</label>
+        <input type="file" id="avatar-file" accept="image/*" hidden />
       </div>
-      <div class="game-list-grid">
-        <div class="game-item" onclick="launchMiniGame('Greedy Lion', 'greedy-lion.html')">
-          <div class="g-icon" style="background:#d97706;">🦁</div>
-          <span>Greedy Lion</span>
-        </div>
-        <div class="game-item" onclick="launchMiniGame('Mahjong Ways', 'mahjong.html')">
-          <div class="g-icon" style="background:#059669;">🀄</div>
-          <span>Mahjong Ways</span>
-        </div>
-        <div class="game-item" onclick="launchMiniGame('Jackpot Spin', 'spin.html')">
-          <div class="g-icon" style="background:#7c3aed;">🎰</div>
-          <span>Jackpot Spin</span>
-        </div>
-        <div class="game-item" onclick="launchMiniGame('Lucky 77', 'lucky77.html')">
-          <div class="g-icon" style="background:#dc2626;">7️⃣</div>
-          <span>Lucky 77</span>
+
+      <div class="form-group">
+        <label id="txt-nickname-lbl">Nama Panggilan</label>
+        <input type="text" id="input-nickname" maxlength="20" placeholder="Masukkan nama panggilan..." />
+      </div>
+
+      <div class="form-group">
+        <label id="txt-gender-lbl">Jenis Kelamin</label>
+        <div class="gender-row">
+          <button type="button" class="gender-btn active" data-gender="male">♂ Laki-laki</button>
+          <button type="button" class="gender-btn" data-gender="female">♀ Perempuan</button>
         </div>
       </div>
+
+      <!-- Pemilih Tanggal Lahir 3 Kolom Terpisah (Scroll Atas-Bawah) -->
+      <div class="form-group">
+        <label id="txt-dob-lbl">Tanggal Lahir</label>
+        <div class="dob-wheel-container" dir="ltr">
+          <div class="wheel-highlight"></div>
+          <!-- Sisi Kiri: Tanggal -->
+          <div class="wheel-col" id="wheel-day"></div>
+          <!-- Sisi Tengah: Bulan -->
+          <div class="wheel-col" id="wheel-month"></div>
+          <!-- Sisi Kanan: Tahun -->
+          <div class="wheel-col" id="wheel-year"></div>
+        </div>
+        <p id="dob-preview-text" class="dob-preview">1 Januari 2000</p>
+      </div>
+
+      <button type="button" id="btn-save-profile" class="primary-btn">Masuk ke PanTalk</button>
     </div>
+  </section>
 
-    <!-- Layar Iframe Game Aktif -->
-    <div id="game-iframe-box" class="game-iframe-box hidden">
-      <div class="iframe-bar">
-        <span id="iframe-game-title">Game</span>
-        <button type="button" onclick="closeMiniGame()">Tutup Game ✕</button>
-      </div>
-      <iframe id="mini-game-frame" src=""></iframe>
-    </div>
-
-    <!-- ================= 6. MODAL DOMPET & PEMBELIAN KOIN ================= -->
-    <div id="wallet-modal" class="sheet-modal hidden">
-      <div class="sheet-header">
-        <span>💳 Dompet &amp; Pembelian Koin</span>
-        <button type="button" onclick="closeAllSheets()">✕</button>
-      </div>
-      <div class="wallet-cards">
-        <div class="w-card gold">
-          <small>Saldo Koin</small>
-          <h2>🪙 <span id="modal-coins">0</span></h2>
+  <!-- LAYAR UTAMA / LOBBY ROOM -->
+  <section id="main-screen" class="screen hidden">
+    <header class="top-bar">
+      <div class="user-pill">
+        <div class="neon-avatar-mini">
+          <img id="lobby-avatar" src="assets/logo-pantalk.jpg" alt="User" />
         </div>
-        <div class="w-card diamond">
-          <small>Saldo Berlian</small>
-          <h2>💎 <span id="modal-diamonds">0</span></h2>
+        <div>
+          <div id="lobby-name" class="lobby-name">User</div>
+          <div id="lobby-meta" class="lobby-meta">ID: 100001 • 🌐</div>
         </div>
       </div>
-      <h4 style="margin:10px 0 8px;font-size:13px;color:#34d399;">Pilih Paket Pembelian Koin:</h4>
-      <div class="topup-grid">
-        <div class="topup-item" onclick="buyCoinsPackage(1000, 'Rp 15.000')">
-          <b>🪙 1.000</b>
-          <span>Rp 15.000</span>
-        </div>
-        <div class="topup-item" onclick="buyCoinsPackage(5500, 'Rp 75.000')">
-          <b>🪙 5.500</b>
-          <span>Rp 75.000</span>
-        </div>
-        <div class="topup-item" onclick="buyCoinsPackage(12000, 'Rp 150.000')">
-          <b>🪙 12.000</b>
-          <span>Rp 150.000</span>
-        </div>
-        <div class="topup-item" onclick="buyCoinsPackage(50000, 'Rp 600.000')">
-          <b>🪙 50.000</b>
-          <span>Rp 600.000</span>
+      <button type="button" id="btn-logout" class="logout-btn">Keluar</button>
+    </header>
+
+    <main class="lobby-content">
+      <div class="room-banner" style="background-image: url('assets/theme-default.jpg');">
+        <div class="room-banner-overlay">
+          <span class="live-badge">LIVE PARTY</span>
+          <h3>PanTalk Official Room</h3>
+          <p id="lobby-welcome-msg">Selamat datang di ruang obrolan suara!</p>
         </div>
       </div>
-    </div>
+    </main>
+  </section>
 
-    <!-- ================= 7. MODAL DAILY CHECK-IN 7 HARI ================= -->
-    <div id="daily-checkin-modal" class="sheet-modal hidden">
-      <div class="sheet-header">
-        <span>📅 Daily Check-in Mingguan</span>
-        <button type="button" onclick="closeDailyCheckinModal()">✕</button>
-      </div>
-      <div id="daily-checkin-grid" class="checkin-grid"></div>
-      <button type="button" id="btn-claim-checkin" class="primary-btn" style="width:100%;" onclick="claimDailyCheckin()">
-        Klaim Hadiah Hari Ini
-      </button>
-    </div>
-
-    <!-- ================= 8. MODAL TOKO TEMA RUANGAN ================= -->
-    <div id="room-theme-modal" class="sheet-modal hidden">
-      <div class="sheet-header">
-        <span>🎨 Toko Tema Ruangan PanTalk</span>
-        <button type="button" onclick="closeAllSheets()">✕</button>
-      </div>
-      <div id="room-theme-list" class="theme-store-grid"></div>
-    </div>
-
-    <!-- ================= 9. ACTION SHEET CAMERA / GALLERY ================= -->
-    <div id="avatar-picker-sheet" class="sheet-modal hidden" style="z-index:60;">
-      <div class="sheet-header">
-        <span id="t-pick-photo-title">Pilih Sumber Foto</span>
-        <button type="button" onclick="closeAvatarPickerSheet()">✕</button>
-      </div>
-      <div class="menu-list">
-        <button type="button" onclick="triggerAvatarInput('camera')" id="t-opt-camera">📸 Camera (Kamera Langsung)</button>
-        <button type="button" onclick="triggerAvatarInput('gallery')" id="t-opt-gallery">🖼️ Gallery (Galeri Foto)</button>
-      </div>
-      <input type="file" id="input-camera" accept="image/*" capture="user" class="hidden" onchange="handleAvatarFile(this)">
-      <input type="file" id="input-gallery" accept="image/*" class="hidden" onchange="handleAvatarFile(this)">
-    </div>
-
-  </div>
-
-  <!-- Firebase & Agora SDK -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-database-compat.js"></script>
-  <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.22.0.js"></script>
-
-  <script src="firebase-config.js"></script>
   <script src="app-core.js"></script>
-  <script src="wallet-gift.js"></script>
-  <script src="room-voice-game.js"></script>
 </body>
-</html>
+  </html>
+  
