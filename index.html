@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PanTalk - Voice Chat Rooms & Party</title>
   <link rel="stylesheet" href="style.css" />
-  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -31,10 +30,15 @@
         <button type="button" class="srv-btn" data-lang="ar">🇸🇦 العربية</button>
       </div>
 
+      <!-- NOTIFIKASI BLOKIR PERANGKAT (KOLOM PUTIH CERAH, TEKS HITAM, GARIS CAHAYA PUTIH TIPIS) -->
+      <div id="blocked-notice-box" class="blocked-notice-card hidden" dir="ltr">
+        <span class="blocked-notice-text">Access is temporarily blocked</span>
+      </div>
+
       <!-- Panel Pilihan Metode Login -->
       <div id="login-methods-box" class="auth-card">
         <button type="button" id="btn-google-open" class="social-btn google-btn">
-          <span class="btn-icon">G</span>
+          <span class="btn-icon google-g">G</span>
           <span id="txt-google-login">Lanjutkan dengan Google</span>
         </button>
 
@@ -48,19 +52,6 @@
         <button type="button" id="btn-show-phone" class="social-btn phone-btn">
           <span class="btn-icon">📱</span>
           <span id="txt-phone-login">Masuk dengan Nomor Telepon</span>
-        </button>
-      </div>
-
-      <!-- Panel Pemilih Akun Google In-App (Di Dalam Beranda Login) -->
-      <div id="inapp-google-picker" class="auth-card hidden">
-        <div class="picker-header">
-          <h3 id="txt-choose-google">Pilih Akun Google</h3>
-          <button type="button" id="btn-close-google-picker" class="close-mini">✕</button>
-        </div>
-        <div id="saved-google-accounts" class="saved-accounts-list"></div>
-        <button type="button" id="btn-google-new-account" class="social-btn google-btn">
-          <span class="btn-icon">+</span>
-          <span id="txt-add-google">Gunakan Akun Google Lain</span>
         </button>
       </div>
 
@@ -96,9 +87,47 @@
         <label for="agree-terms" id="txt-terms">Saya menyetujui Ketentuan Layanan & Kebijakan Privasi</label>
       </p>
     </div>
+
+    <!-- OVERLAY MEMUAT JEDA 3 DETIK IN-APP -->
+    <div id="google-loading-modal" class="inapp-modal-backdrop hidden">
+      <div class="google-loader-card">
+        <div class="google-spinner"></div>
+        <p id="txt-google-loading">Memuat akun Google...</p>
+      </div>
+    </div>
+
+    <!-- SHEET PEMILIH AKUN GOOGLE IN-APP -->
+    <div id="inapp-google-sheet" class="inapp-sheet-backdrop hidden" dir="ltr">
+      <div class="inapp-google-sheet-box">
+        <button type="button" id="btn-close-google-sheet" class="sheet-close-btn" aria-label="Tutup">✕</button>
+        
+        <div class="sheet-header">
+          <img src="assets/logo-pantalk.jpg" alt="PanTalk" class="sheet-app-icon" />
+          <h2 class="sheet-title" id="txt-sheet-title">Pilih akun</h2>
+          <p class="sheet-subtitle" id="txt-sheet-sub">untuk melanjutkan ke PanTalk</p>
+        </div>
+
+        <div id="saved-google-accounts" class="sheet-accounts-list"></div>
+
+        <button type="button" id="btn-google-new-account" class="sheet-account-row use-another-row">
+          <div class="sheet-avatar-circle add-acc-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#5f6368">
+              <path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+            </svg>
+          </div>
+          <div class="sheet-acc-details">
+            <div class="sheet-acc-name" id="txt-use-another">Gunakan akun lain</div>
+          </div>
+        </button>
+
+        <p class="sheet-footer-note" id="txt-sheet-footer">
+          Untuk melanjutkan, Google akan membagikan nama, alamat email, dan foto profil Anda dengan PanTalk.
+        </p>
+      </div>
+    </div>
   </section>
 
-  <!-- LAYAR ONBOARDING PROFIL & PEMILIH TANGGAL LAHIR 3 KOLOM -->
+  <!-- LAYAR ONBOARDING PROFIL -->
   <section id="onboarding-screen" class="screen hidden">
     <div class="onboarding-card">
       <h2 id="txt-setup-profile">Lengkapi Profil Anda</h2>
@@ -124,16 +153,12 @@
         </div>
       </div>
 
-      <!-- Pemilih Tanggal Lahir 3 Kolom Terpisah (Scroll Atas-Bawah) -->
       <div class="form-group">
         <label id="txt-dob-lbl">Tanggal Lahir</label>
         <div class="dob-wheel-container" dir="ltr">
           <div class="wheel-highlight"></div>
-          <!-- Sisi Kiri: Tanggal -->
           <div class="wheel-col" id="wheel-day"></div>
-          <!-- Sisi Tengah: Bulan -->
           <div class="wheel-col" id="wheel-month"></div>
-          <!-- Sisi Kanan: Tahun -->
           <div class="wheel-col" id="wheel-year"></div>
         </div>
         <p id="dob-preview-text" class="dob-preview">1 Januari 2000</p>
@@ -171,5 +196,4 @@
 
   <script src="app-core.js"></script>
 </body>
-  </html>
-  
+</html>
