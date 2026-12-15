@@ -1,26 +1,8 @@
 // ==========================================
-// 1. INISIALISASI FIREBASE AMAN (ANTI CRASH)
+// 1. GUNAKAN OBJEK FIREBASE DARI firebase-config.js
 // ==========================================
-let auth = null;
-let db = null;
-
-try {
-  if (typeof firebase !== "undefined") {
-    if (!firebase.apps.length && typeof firebaseConfig !== "undefined") {
-      firebase.initializeApp(firebaseConfig);
-    }
-    if (firebase.apps.length) {
-      auth = firebase.auth();
-      db = firebase.database();
-    } else {
-      console.error("Firebase belum terinisialisasi. Cek isi firebase-config.js");
-    }
-  } else {
-    alert("Error: SDK Firebase gagal dimuat. Periksa koneksi internet.");
-  }
-} catch (err) {
-  console.error("Firebase Init Error:", err);
-}
+const fbAuth = typeof auth !== "undefined" ? auth : firebase.auth();
+const fbDb = typeof db !== "undefined" ? db : firebase.database();
 
 // ==========================================
 // 2. KAMUS MULTI-BAHASA (SEMUA SERVER)
@@ -110,17 +92,6 @@ let confirmationResult = null;
 let recaptchaVerifier = null;
 let dobState = { day: 1, month: 0, year: 2000 };
 
-function checkFirebaseReady() {
-  if (!auth) {
-    alert(
-      "Konfigurasi Firebase belum terbaca!\n" +
-      "Pastikan file firebase-config.js berisi const firebaseConfig = { ... }; dan sudah di-upload ke GitHub."
-    );
-    return false;
-  }
-  return true;
-}
-
 function isTermsAgreed() {
   const cb = document.getElementById("agree-terms");
   if (cb && !cb.checked) {
@@ -131,14 +102,14 @@ function isTermsAgreed() {
 }
 
 // ==========================================
-// 3. PASANG EVENT TOMBOL LOGIN UTAMA
+// 3. PASANG EVENT SEMUA TOMBOL SAAT HALAMAN SIAP
 // ==========================================
-document.addEventListener("DOMContentLoaded", () => {
-  // Tombol Buka Pemilih Akun Google
+function initPanTalkApp() {
+  // Tombol Buka Pemilih Akun Google di Beranda Login
   const btnGoogleOpen = document.getElementById("btn-google-open");
   if (btnGoogleOpen) {
-    btnGoogleOpen.addEventListener("click", () => {
-      if (!isTermsAgreed() || !checkFirebaseReady()) return;
+    btnGoogleOpen.onclick = () => {
+      if (!isTermsAgreed()) return;
 
       const saved = getSavedGoogleAccounts();
       if (saved.length === 0) {
@@ -165,53 +136,53 @@ document.addEventListener("DOMContentLoaded", () => {
 
       document.getElementById("login-methods-box").classList.add("hidden");
       document.getElementById("inapp-google-picker").classList.remove("hidden");
-    });
+    };
   }
 
   // Tombol Tutup Picker Google & Tambah Akun Google Baru
   const btnCloseGoogle = document.getElementById("btn-close-google-picker");
   if (btnCloseGoogle) {
-    btnCloseGoogle.addEventListener("click", () => {
+    btnCloseGoogle.onclick = () => {
       document.getElementById("inapp-google-picker").classList.add("hidden");
       document.getElementById("login-methods-box").classList.remove("hidden");
-    });
+    };
   }
 
   const btnGoogleNew = document.getElementById("btn-google-new-account");
   if (btnGoogleNew) {
-    btnGoogleNew.addEventListener("click", () => {
-      if (!isTermsAgreed() || !checkFirebaseReady()) return;
+    btnGoogleNew.onclick = () => {
+      if (!isTermsAgreed()) return;
       triggerGoogleSignIn();
-    });
+    };
   }
 
   // Tombol Login Facebook
   const btnFb = document.getElementById("btn-facebook-login");
   if (btnFb) {
-    btnFb.addEventListener("click", () => {
-      if (!isTermsAgreed() || !checkFirebaseReady()) return;
+    btnFb.onclick = () => {
+      if (!isTermsAgreed()) return;
 
       const provider = new firebase.auth.FacebookAuthProvider();
       provider.addScope("public_profile");
       provider.addScope("email");
 
-      auth.signInWithPopup(provider).catch((err) => {
+      fbAuth.signInWithPopup(provider).catch((err) => {
         if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
-          auth.signInWithRedirect(provider);
+          fbAuth.signInWithRedirect(provider);
         } else if (err.code === "auth/account-exists-with-different-credential") {
           alert("Email Facebook ini sudah terdaftar memakai login Google/HP.");
         } else {
           alert("Facebook Login Error (" + err.code + "): " + err.message);
         }
       });
-    });
+    };
   }
 
   // Tombol Buka Panel Login Telepon
   const btnShowPhone = document.getElementById("btn-show-phone");
   if (btnShowPhone) {
-    btnShowPhone.addEventListener("click", () => {
-      if (!isTermsAgreed() || !checkFirebaseReady()) return;
+    btnShowPhone.onclick = () => {
+      if (!isTermsAgreed()) return;
 
       document.getElementById("login-methods-box").classList.add("hidden");
       document.getElementById("phone-login-box").classList.remove("hidden");
@@ -221,25 +192,23 @@ document.addEventListener("DOMContentLoaded", () => {
           size: "invisible"
         });
       }
-    });
+    };
   }
 
   // Tombol Kembali dari Panel Telepon
   const btnBackLogin = document.getElementById("btn-back-login");
   if (btnBackLogin) {
-    btnBackLogin.addEventListener("click", () => {
+    btnBackLogin.onclick = () => {
       document.getElementById("phone-login-box").classList.add("hidden");
       document.getElementById("otp-verify-group").classList.add("hidden");
       document.getElementById("login-methods-box").classList.remove("hidden");
-    });
+    };
   }
 
   // Tombol Kirim OTP
   const btnSendOtp = document.getElementById("btn-send-otp");
   if (btnSendOtp) {
-    btnSendOtp.addEventListener("click", () => {
-      if (!checkFirebaseReady()) return;
-
+    btnSendOtp.onclick = () => {
       const code = document.getElementById("country-code").value;
       let rawNum = document.getElementById("phone-number").value.trim().replace(/[^0-9]/g, "");
       if (rawNum.startsWith("0")) rawNum = rawNum.substring(1);
@@ -250,32 +219,25 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const fullPhone = code + rawNum;
-      auth.signInWithPhoneNumber(fullPhone, recaptchaVerifier)
+      fbAuth.signInWithPhoneNumber(fullPhone, recaptchaVerifier)
         .then((result) => {
           confirmationResult = result;
           document.getElementById("otp-verify-group").classList.remove("hidden");
           alert("Kode OTP siap diverifikasi untuk " + fullPhone);
         })
         .catch((err) => {
-          if (err.code === "auth/operation-not-allowed") {
-            alert(
-              "Wilayah nomor (" + code + ") belum diaktifkan di Firebase.\n" +
-              "Buka Firebase Console > Authentication > Settings > SMS region policy, lalu aktifkan negara tersebut."
-            );
-          } else {
-            alert("Gagal mengirim OTP: " + err.message);
-          }
+          alert("Gagal mengirim OTP (" + err.code + "): " + err.message);
           if (window.grecaptcha && recaptchaVerifier) {
             recaptchaVerifier.render().then((id) => grecaptcha.reset(id));
           }
         });
-    });
+    };
   }
 
   // Tombol Verifikasi OTP
   const btnVerifyOtp = document.getElementById("btn-verify-otp");
   if (btnVerifyOtp) {
-    btnVerifyOtp.addEventListener("click", () => {
+    btnVerifyOtp.onclick = () => {
       const otp = document.getElementById("otp-code").value.trim();
       if (!confirmationResult || otp.length < 6) {
         alert("Masukkan 6 digit kode OTP.");
@@ -284,18 +246,18 @@ document.addEventListener("DOMContentLoaded", () => {
       confirmationResult.confirm(otp).catch((err) => {
         alert("Kode OTP salah atau kedaluwarsa: " + err.message);
       });
-    });
+    };
   }
 
   // Pilihan Server / Bahasa
   document.querySelectorAll(".srv-btn").forEach((btn) => {
-    btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
+    btn.onclick = () => applyLanguage(btn.dataset.lang);
   });
 
   // Upload Avatar Lokal
   const avatarFile = document.getElementById("avatar-file");
   if (avatarFile) {
-    avatarFile.addEventListener("change", (e) => {
+    avatarFile.onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
@@ -304,24 +266,24 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("preview-avatar").src = selectedAvatarData;
       };
       reader.readAsDataURL(file);
-    });
+    };
   }
 
   // Pilih Gender
   document.querySelectorAll(".gender-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.onclick = () => {
       document.querySelectorAll(".gender-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       selectedGender = btn.dataset.gender;
-    });
+    };
   });
 
   // Simpan Profil Onboarding
   const btnSaveProfile = document.getElementById("btn-save-profile");
   if (btnSaveProfile) {
-    btnSaveProfile.addEventListener("click", async () => {
-      if (!auth || !auth.currentUser) return;
-      const user = auth.currentUser;
+    btnSaveProfile.onclick = async () => {
+      const user = fbAuth.currentUser;
+      if (!user) return;
 
       const nickname = document.getElementById("input-nickname").value.trim();
       if (!nickname) {
@@ -343,50 +305,50 @@ document.addEventListener("DOMContentLoaded", () => {
         createdAt: Date.now()
       };
 
-      await db.ref("users/" + user.uid).set(profileData);
+      await fbDb.ref("users/" + user.uid).set(profileData);
       enterLobby(profileData);
-    });
+    };
   }
 
   // Logout
   const btnLogout = document.getElementById("btn-logout");
   if (btnLogout) {
-    btnLogout.addEventListener("click", () => {
-      if (auth) auth.signOut();
-    });
+    btnLogout.onclick = () => fbAuth.signOut();
   }
 
   // Pantau Status Login Firebase
-  if (auth) {
-    auth.getRedirectResult().catch((err) => {
-      if (err && err.code) console.error("Redirect Error:", err);
-    });
+  fbAuth.getRedirectResult().catch((err) => {
+    if (err && err.code) console.error("Redirect Error:", err);
+  });
 
-    auth.onAuthStateChanged(async (user) => {
-      if (!user) {
-        switchScreen("auth-screen");
-        return;
-      }
+  fbAuth.onAuthStateChanged(async (user) => {
+    if (!user) {
+      switchScreen("auth-screen");
+      return;
+    }
 
-      const snap = await db.ref("users/" + user.uid).once("value");
+    try {
+      const snap = await fbDb.ref("users/" + user.uid).once("value");
       if (snap.exists() && snap.val().nickname) {
         enterLobby(snap.val());
-      } else {
-        document.getElementById("input-nickname").value = user.displayName || "";
-        if (user.photoURL) {
-          selectedAvatarData = user.photoURL;
-          document.getElementById("preview-avatar").src = user.photoURL;
-        }
-        renderDobWheels();
-        switchScreen("onboarding-screen");
+        return;
       }
-    });
-  }
+    } catch (e) {
+      console.warn("Read profile skipped:", e);
+    }
 
-  // Inisialisasi Awal UI
+    document.getElementById("input-nickname").value = user.displayName || "";
+    if (user.photoURL) {
+      selectedAvatarData = user.photoURL;
+      document.getElementById("preview-avatar").src = user.photoURL;
+    }
+    renderDobWheels();
+    switchScreen("onboarding-screen");
+  });
+
   renderDobWheels();
   detectRegionByIP();
-});
+}
 
 // ==========================================
 // 4. FUNGSI PENDUKUNG
@@ -463,9 +425,9 @@ function buildWheelColumn(colEl, items, currentValue, onSelect) {
     div.className = "wheel-item" + (item.value === currentValue ? " selected" : "");
     div.textContent = item.label;
     div.dataset.value = item.value;
-    div.addEventListener("click", () => {
+    div.onclick = () => {
       colEl.scrollTo({ top: idx * 40, behavior: "smooth" });
-    });
+    };
     colEl.appendChild(div);
   });
 
@@ -555,11 +517,11 @@ function triggerGoogleSignIn(loginHintEmail = null) {
   if (loginHintEmail) params.login_hint = loginHintEmail;
   provider.setCustomParameters(params);
 
-  auth.signInWithPopup(provider)
+  fbAuth.signInWithPopup(provider)
     .then((res) => saveGoogleAccountHistory(res.user))
     .catch((err) => {
       if (err.code === "auth/popup-blocked") {
-        auth.signInWithRedirect(provider);
+        fbAuth.signInWithRedirect(provider);
       } else {
         alert("Google Login Error: " + err.message);
       }
@@ -577,5 +539,12 @@ function enterLobby(profile) {
   document.getElementById("lobby-meta").textContent =
     `ID: ${profile.pantalkId || "100001"} • ${(profile.server || currentLang).toUpperCase()}`;
   switchScreen("main-screen");
-    }
-  
+}
+
+// Jalankan langsung jika DOM sudah siap, atau saat DOMContentLoaded
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initPanTalkApp);
+} else {
+  initPanTalkApp();
+      }
+    
