@@ -1,631 +1,511 @@
-let detectedUserIP = "Unknown";
-let detectedCountryName = "Indonesia";
-let detectedCountryCode = "ID";
-let detectedLangCode = "id"; // "id", "ar", "en"
-let phoneConfirmationResult = null;
-let selectedAvatarBase64 = "assets/logo-pantalk.jpg";
-let avatarPickerTarget = "setup"; // "setup", "profile", atau "room"
+// Inisialisasi Firebase
+if (!firebase.apps.length) {
+  firebase.initializeApp(firebaseConfig);
+}
+const auth = firebase.auth();
+const db = firebase.database();
 
-// =========================================================
-// 1. KAMUS MULTI-BAHASA OTOMATIS BERDASARKAN IP PENGGUNA
-// =========================================================
-const I18N_DICT = {
+// Kamus Multi-Bahasa (Semua Server)
+const I18N = {
   id: {
-    tagline: "Voice Chat Room&Party",
-    btnGoogle: "Masuk dengan Google",
-    btnFb: "Masuk dengan Facebook",
-    btnPhone: "Masuk dengan Telepon",
-    phoneTitle: "📱 Login Nomor Telepon",
-    sendOtp: "Send OTP",
+    dir: "ltr",
+    subtitle: "Ruang Obrolan Suara & Pesta",
+    google: "Lanjutkan dengan Google",
+    fb: "Lanjutkan dengan Facebook",
+    or: "ATAU",
+    phone: "Masuk dengan Nomor Telepon",
+    chooseGoogle: "Pilih Akun Google",
+    addGoogle: "Gunakan Akun Google Lain",
+    sendOtp: "Kirim Kode OTP",
     verifyOtp: "Verifikasi & Masuk",
-    cancelPhone: "← Kembali ke Pilihan Login",
-    policyPrefix: "Saya telah menyetujui persyaratan",
-    policyLink: "Kebijakan dan Policy >>",
-    mustAgree: "Harap centang persetujuan Kebijakan dan Policy terlebih dahulu!",
-    setupTitle: "Lengkapi Profil",
-    setupSub: "Atur identitas akun PanTalk kamu",
-    lblName: "Nama",
-    lblDob: "Tanggal Lahir",
-    lblCountry: "Country",
-    lblGender: "Gender",
-    male: "♂️ Pria",
-    female: "♀️ Perempuan",
-    lblInvite: "Kode Undangan",
-    btnSaveProfile: "Simpan & Masuk PanTalk",
-    pickPhotoTitle: "Pilih Sumber Foto",
-    optCamera: "📸 Camera (Kamera Langsung)",
-    optGallery: "🖼️ Gallery (Galeri Foto)"
-  },
-  ar: {
-    tagline: "غرف الدردشة الصوتية والحفلات",
-    btnGoogle: "تسجيل الدخول عبر Google",
-    btnFb: "تسجيل الدخول عبر Facebook",
-    btnPhone: "تسجيل الدخول برقم الهاتف",
-    phoneTitle: "📱 تسجيل الدخول برقم الهاتف",
-    sendOtp: "Send OTP",
-    verifyOtp: "تأكيد والدخول",
-    cancelPhone: "← العودة إلى خيارات الدخول",
-    policyPrefix: "لقد وافقت على شروط",
-    policyLink: "السياسة والخصوصية >>",
-    mustAgree: "يرجى الموافقة على السياسة والخصوصية أولاً!",
-    setupTitle: "إكمال الملف الشخصي",
-    setupSub: "قم بإعداد هوية حساب PanTalk الخاص بك",
-    lblName: "الاسم",
-    lblDob: "تاريخ الميلاد",
-    lblCountry: "الدولة",
-    lblGender: "الجنس",
-    male: "♂️ ذكر",
-    female: "♀️ أنثى",
-    lblInvite: "رمز الدعوة",
-    btnSaveProfile: "حفظ والدخول إلى PanTalk",
-    pickPhotoTitle: "اختر مصدر الصورة",
-    optCamera: "📸 الكاميرا",
-    optGallery: "🖼️ معرض الصور"
+    backLogin: "← Kembali ke Pilihan Login",
+    terms: "Saya menyetujui Ketentuan Layanan & Kebijakan Privasi",
+    setupProfile: "Lengkapi Profil Anda",
+    changePhoto: "Ganti Foto Profil",
+    nicknameLbl: "Nama Panggilan",
+    genderLbl: "Jenis Kelamin",
+    dobLbl: "Tanggal Lahir",
+    saveProfile: "Masuk ke PanTalk",
+    welcome: "Selamat datang di ruang obrolan suara!",
+    months: [
+      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ]
   },
   en: {
-    tagline: "Voice Chat Room&Party",
-    btnGoogle: "Continue with Google",
-    btnFb: "Continue with Facebook",
-    btnPhone: "Continue with Phone",
-    phoneTitle: "📱 Phone Number Login",
-    sendOtp: "Send OTP",
-    verifyOtp: "Verify & Enter",
-    cancelPhone: "← Back to Login Options",
-    policyPrefix: "I have agreed to the terms of",
-    policyLink: "Privacy & Policy >>",
-    mustAgree: "Please check the Privacy & Policy agreement first!",
-    setupTitle: "Complete Profile",
-    setupSub: "Set up your PanTalk account identity",
-    lblName: "Name",
-    lblDob: "Date of Birth",
-    lblCountry: "Country",
-    lblGender: "Gender",
-    male: "♂️ Male",
-    female: "♀️ Female",
-    lblInvite: "Invitation Code",
-    btnSaveProfile: "Save & Enter PanTalk",
-    pickPhotoTitle: "Select Photo Source",
-    optCamera: "📸 Camera",
-    optGallery: "🖼️ Gallery"
+    dir: "ltr",
+    subtitle: "Voice Chat Rooms & Party",
+    google: "Continue with Google",
+    fb: "Continue with Facebook",
+    or: "OR",
+    phone: "Sign in with Phone Number",
+    chooseGoogle: "Choose a Google Account",
+    addGoogle: "Use Another Google Account",
+    sendOtp: "Send OTP Code",
+    verifyOtp: "Verify & Sign In",
+    backLogin: "← Back to Login Options",
+    terms: "I agree to the Terms of Service & Privacy Policy",
+    setupProfile: "Complete Your Profile",
+    changePhoto: "Change Profile Photo",
+    nicknameLbl: "Nickname",
+    genderLbl: "Gender",
+    dobLbl: "Date of Birth",
+    saveProfile: "Enter PanTalk",
+    welcome: "Welcome to the voice chat party!",
+    months: [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ]
+  },
+  ar: {
+    dir: "rtl",
+    subtitle: "غرف الدردشة الصوتية والحفلات",
+    google: "المتابعة باستخدام Google",
+    fb: "المتابعة باستخدام Facebook",
+    or: "أو",
+    phone: "تسجيل الدخول برقم الهاتف",
+    chooseGoogle: "اختر حساب Google",
+    addGoogle: "استخدام حساب Google آخر",
+    sendOtp: "إرسال رمز التحقق",
+    verifyOtp: "تأكيد والدخول",
+    backLogin: "→ العودة إلى خيارات الدخول",
+    terms: "أوافق على شروط الخدمة وسياسة الخصوصية",
+    setupProfile: "أكمل ملفك الشخصي",
+    changePhoto: "تغيير الصورة الشخصية",
+    nicknameLbl: "الاسم المستعار",
+    genderLbl: "الجنس",
+    dobLbl: "تاريخ الميلاد",
+    saveProfile: "الدخول إلى PanTalk",
+    welcome: "مرحباً بك في غرف الدردشة الصوتية!",
+    months: [
+      "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+      "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+    ]
   }
 };
 
-async function detectIpAndApplyLanguage() {
+let currentLang = "id";
+let selectedGender = "male";
+let selectedAvatarData = "assets/logo-pantalk.jpg";
+let confirmationResult = null;
+let recaptchaVerifier = null;
+
+// State Pemilih Tanggal Lahir 3 Kolom
+let dobState = {
+  day: 1,
+  month: 0, // 0 = Januari
+  year: 2000
+};
+
+// Terapkan Bahasa ke UI
+function applyLanguage(lang) {
+  currentLang = I18N[lang] ? lang : "en";
+  const t = I18N[currentLang];
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = t.dir;
+
+  document.querySelectorAll(".srv-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.lang === currentLang);
+  });
+
+  document.getElementById("app-subtitle").textContent = t.subtitle;
+  document.getElementById("txt-google-login").textContent = t.google;
+  document.getElementById("txt-fb-login").textContent = t.fb;
+  document.getElementById("txt-or").textContent = t.or;
+  document.getElementById("txt-phone-login").textContent = t.phone;
+  document.getElementById("txt-choose-google").textContent = t.chooseGoogle;
+  document.getElementById("txt-add-google").textContent = t.addGoogle;
+  document.getElementById("btn-send-otp").textContent = t.sendOtp;
+  document.getElementById("btn-verify-otp").textContent = t.verifyOtp;
+  document.getElementById("btn-back-login").textContent = t.backLogin;
+  document.getElementById("txt-terms").textContent = t.terms;
+  document.getElementById("txt-setup-profile").textContent = t.setupProfile;
+  document.getElementById("txt-change-photo").textContent = t.changePhoto;
+  document.getElementById("txt-nickname-lbl").textContent = t.nicknameLbl;
+  document.getElementById("txt-gender-lbl").textContent = t.genderLbl;
+  document.getElementById("txt-dob-lbl").textContent = t.dobLbl;
+  document.getElementById("btn-save-profile").textContent = t.saveProfile;
+  document.getElementById("lobby-welcome-msg").textContent = t.welcome;
+
+  renderDobWheels();
+}
+
+// Deteksi IP Otomatis
+async function detectRegionByIP() {
   try {
     const res = await fetch("https://ipapi.co/json/");
-    const geo = await res.json();
-    detectedUserIP = geo.ip || "Unknown";
-    detectedCountryName = geo.country_name || "Indonesia";
-    detectedCountryCode = (geo.country_code || "ID").toUpperCase();
-
+    const data = await res.json();
+    const cc = (data.country_code || "").toUpperCase();
     const arabCountries = ["SA", "AE", "EG", "KW", "QA", "BH", "OM", "JO", "IQ", "LB", "MA", "DZ", "TN"];
-    if (detectedCountryCode === "ID" || detectedCountryCode === "MY") detectedLangCode = "id";
-    else if (arabCountries.includes(detectedCountryCode)) detectedLangCode = "ar";
-    else detectedLangCode = "en";
 
-    // Otomatis pilih kode negara telepon sesuai IP (ID, SA, AE, HK, dll.)
-    const phoneCodeSel = document.getElementById("phone-country-code");
-    if (phoneCodeSel) {
-      for (let opt of phoneCodeSel.options) {
-        if (opt.getAttribute("data-cc") === detectedCountryCode) {
-          phoneCodeSel.value = opt.value;
-          break;
-        }
-      }
-    }
-
-    // Otomatis pilih Country di form profil baru sesuai IP
-    const countrySelect = document.getElementById("setup-country");
-    if (countrySelect) {
-      for (let opt of countrySelect.options) {
-        if (opt.value.toLowerCase() === detectedCountryName.toLowerCase()) {
-          countrySelect.value = opt.value;
-          break;
-        }
-      }
+    if (cc === "ID") {
+      applyLanguage("id");
+      document.getElementById("country-code").value = "+62";
+    } else if (arabCountries.includes(cc)) {
+      applyLanguage("ar");
+      document.getElementById("country-code").value = "+966";
+    } else {
+      applyLanguage("en");
+      if (cc === "HK") document.getElementById("country-code").value = "+852";
     }
   } catch (e) {
-    console.warn("Geo-IP fallback:", e);
+    applyLanguage("id");
   }
-
-  const t = I18N_DICT[detectedLangCode] || I18N_DICT.en;
-  const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.innerText = txt; };
-  setTxt("t-tagline", t.tagline);
-  setTxt("t-btn-google", t.btnGoogle);
-  setTxt("t-btn-fb", t.btnFb);
-  setTxt("t-btn-phone", t.btnPhone);
-  setTxt("t-phone-title", t.phoneTitle);
-  setTxt("t-send-otp", t.sendOtp);
-  setTxt("t-verify-otp", t.verifyOtp);
-  setTxt("t-cancel-phone", t.cancelPhone);
-  setTxt("t-policy-prefix", t.policyPrefix);
-  setTxt("t-policy-link", t.policyLink);
-  setTxt("t-setup-title", t.setupTitle);
-  setTxt("t-setup-sub", t.setupSub);
-  setTxt("t-lbl-name", t.lblName);
-  setTxt("t-lbl-dob", t.lblDob);
-  setTxt("t-lbl-country", t.lblCountry);
-  setTxt("t-lbl-gender", t.lblGender);
-  setTxt("t-gender-male", t.male);
-  setTxt("t-gender-female", t.female);
-  setTxt("t-lbl-invite", t.lblInvite);
-  setTxt("t-btn-save-profile", t.btnSaveProfile);
-  setTxt("t-pick-photo-title", t.pickPhotoTitle);
-  setTxt("t-opt-camera", t.optCamera);
-  setTxt("t-opt-gallery", t.optGallery);
 }
 
-function isPolicyAgreed() {
-  const chk = document.getElementById("agree-policy-check");
-  if (chk && !chk.checked) {
-    const t = I18N_DICT[detectedLangCode] || I18N_DICT.id;
-    alert(t.mustAgree);
-    return false;
-  }
-  return true;
+// ==========================================
+// PEMILIH TANGGAL LAHIR 3 KOLOM (SCROLL WHEEL)
+// ==========================================
+function getDaysInMonth(year, monthIndex) {
+  return new Date(year, monthIndex + 1, 0).getDate();
 }
 
-window.openPolicyModal = function() {
-  alert("Kebijakan & Policy PanTalk:\n1. Dilarang ujaran kebencian, SARA, dan konten dewasa di dalam Voice Room.\n2. Koin & Berlian adalah item virtual hiburan dalam aplikasi.\n3. Alamat IP masing-masing pengguna dicatat untuk keamanan sesi login dan pemilihan akun.");
-};
-
-// Helper mencatat IP setiap kali user login
-async function recordUserIpSession(user, method) {
-  if (!user) return;
-  const safeIpKey = detectedUserIP.replace(/[.:]/g, "_");
-  const sessionInfo = {
-    ip: detectedUserIP,
-    country: detectedCountryName,
-    countryCode: detectedCountryCode,
-    email: user.email || "",
-    phone: user.phoneNumber || "",
-    method: method,
-    loginAt: Date.now()
-  };
-  await firebase.database().ref(`users/${user.uid}/lastLogin`).set(sessionInfo);
-  await firebase.database().ref(`ipRegistry/${safeIpKey}/${user.uid}`).set({
-    uid: user.uid,
-    email: user.email || user.phoneNumber || "User",
-    country: detectedCountryName,
-    lastSeen: Date.now()
-  });
+function updateDobPreview() {
+  const monthName = I18N[currentLang].months[dobState.month];
+  document.getElementById("dob-preview-text").textContent =
+    `${dobState.day} ${monthName} ${dobState.year}`;
 }
 
-// =========================================================
-// 2. LOGIN GOOGLE (MEMUNCULKAN PILIHAN EMAIL + REKAM IP)
-// =========================================================
-window.loginWithGoogle = async function() {
-  if (!isPolicyAgreed()) return;
-  const provider = new firebase.auth.GoogleAuthProvider();
-  // Memaksa popup menampilkan semua opsi email Google yang ada di perangkat/IP user
-  provider.setCustomParameters({ prompt: "select_account" });
-
-  try {
-    const result = await firebase.auth().signInWithPopup(provider);
-    if (result.user) {
-      await recordUserIpSession(result.user, "google");
-    }
-  } catch (err) {
-    alert("Login Google gagal: " + err.message);
-  }
-};
-
-// =========================================================
-// 3. LOGIN FACEBOOK (BERALIH KE HALAMAN BROWSER FACEBOOK)
-// =========================================================
-window.loginWithFacebook = async function() {
-  if (!isPolicyAgreed()) return;
-  const provider = new firebase.auth.FacebookAuthProvider();
-  provider.setCustomParameters({ display: "page" });
-
-  try {
-    // Mengalihkan tampilan browser langsung ke halaman login resmi Facebook
-    await firebase.auth().signInWithRedirect(provider);
-  } catch (err) {
-    alert("Login Facebook gagal: " + err.message);
-  }
-};
-
-// =========================================================
-// 4. LOGIN TELEPON (UBAH TABEL: KODE NEGARA + OTP + SEND OTP)
-// =========================================================
-window.togglePhoneForm = function(show) {
-  if (show && !isPolicyAgreed()) return;
-  const socialTable = document.getElementById("social-login-table");
-  const phoneBox = document.getElementById("phone-otp-box");
-
-  if (socialTable) socialTable.classList.toggle("hidden", show);
-  if (phoneBox) phoneBox.classList.toggle("hidden", !show);
-
-  if (show && !window.recaptchaVerifier) {
-    window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier("recaptcha-container", {
-      size: "normal"
+function buildWheelColumn(colEl, items, currentValue, onSelect) {
+  colEl.innerHTML = "";
+  items.forEach((item, idx) => {
+    const div = document.createElement("div");
+    div.className = "wheel-item" + (item.value === currentValue ? " selected" : "");
+    div.textContent = item.label;
+    div.dataset.value = item.value;
+    div.addEventListener("click", () => {
+      colEl.scrollTo({ top: idx * 40, behavior: "smooth" });
     });
-  }
-};
+    colEl.appendChild(div);
+  });
 
-window.sendPhoneOTP = async function() {
-  if (!isPolicyAgreed()) return;
-  const codePrefix = document.getElementById("phone-country-code").value;
-  let rawNum = document.getElementById("phone-number-input").value.trim();
+  const targetIdx = Math.max(0, items.findIndex((i) => i.value === currentValue));
+  colEl.scrollTop = targetIdx * 40;
 
-  // Hilangkan angka 0 di depan jika user mengetik 0812...
-  if (rawNum.startsWith("0")) rawNum = rawNum.substring(1);
-  rawNum = rawNum.replace(/[^0-9]/g, "");
+  let scrollTimer = null;
+  colEl.onscroll = () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      const index = Math.round(colEl.scrollTop / 40);
+      const clampedIdx = Math.max(0, Math.min(items.length - 1, index));
+      colEl.scrollTo({ top: clampedIdx * 40, behavior: "smooth" });
 
-  if (!rawNum || rawNum.length < 6) {
-    return alert("Masukkan nomor telepon yang valid sesuai kode negara!");
-  }
-
-  const fullPhoneNumber = codePrefix + rawNum;
-  const sendBtn = document.getElementById("t-send-otp");
-  if (sendBtn) sendBtn.disabled = true;
-
-  try {
-    phoneConfirmationResult = await firebase.auth().signInWithPhoneNumber(fullPhoneNumber, window.recaptchaVerifier);
-    alert("Kode OTP telah dikirim ke " + fullPhoneNumber);
-  } catch (err) {
-    alert("Gagal mengirim OTP: " + err.message);
-  } finally {
-    if (sendBtn) sendBtn.disabled = false;
-  }
-};
-
-window.verifyPhoneOTP = async function() {
-  const code = document.getElementById("otp-code-input").value.trim();
-  if (!code || !phoneConfirmationResult) {
-    return alert("Tekan Send OTP terlebih dahulu lalu masukkan 6 digit kode OTP!");
-  }
-  try {
-    const res = await phoneConfirmationResult.confirm(code);
-    if (res.user) {
-      await recordUserIpSession(res.user, "phone");
-    }
-  } catch (err) {
-    alert("Kode OTP salah atau kedaluwarsa: " + err.message);
-  }
-};
-
-// =========================================================
-// 5. CAMERA / GALLERY UNTUK FOTO PROFIL & FOTO RUANGAN
-// =========================================================
-window.openAvatarPickerSheet = function(targetMode) {
-  avatarPickerTarget = targetMode || "setup";
-  document.getElementById("avatar-picker-sheet").classList.remove("hidden");
-};
-window.closeAvatarPickerSheet = function() {
-  document.getElementById("avatar-picker-sheet").classList.add("hidden");
-};
-window.triggerAvatarInput = function(source) {
-  closeAvatarPickerSheet();
-  const el = document.getElementById(source === "camera" ? "input-camera" : "input-gallery");
-  if (el) el.click();
-};
-window.handleAvatarFile = function(input) {
-  if (!input.files || !input.files[0]) return;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const img = new Image();
-    img.onload = async function() {
-      const canvas = document.createElement("canvas");
-      canvas.width = 250;
-      canvas.height = 250;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, 250, 250);
-      const compressedData = canvas.toDataURL("image/jpeg", 0.8);
-
-      const user = firebase.auth().currentUser;
-      if (avatarPickerTarget === "setup") {
-        selectedAvatarBase64 = compressedData;
-        document.getElementById("setup-avatar-preview").src = compressedData;
-      } else if (avatarPickerTarget === "profile" && user) {
-        await firebase.database().ref(`users/${user.uid}/avatar`).set(compressedData);
-      } else if (avatarPickerTarget === "room" && typeof currentRoomId !== "undefined" && currentRoomId) {
-        await firebase.database().ref(`rooms/${currentRoomId}/coverUrl`).set(compressedData);
-        const coverEl = document.getElementById("active-room-cover");
-        if (coverEl) coverEl.src = compressedData;
-      }
-    };
-    img.src = e.target.result;
+      colEl.querySelectorAll(".wheel-item").forEach((el, i) => {
+        el.classList.toggle("selected", i === clampedIdx);
+      });
+      onSelect(items[clampedIdx].value);
+    }, 80);
   };
-  reader.readAsDataURL(input.files[0]);
-};
-
-window.changeCurrentRoomCover = function() {
-  openAvatarPickerSheet("room");
-};
-
-window.saveNewUserProfile = async function(e) {
-  e.preventDefault();
-  const user = firebase.auth().currentUser;
-  if (!user) return;
-
-  const name = document.getElementById("setup-name").value.trim();
-  const dob = document.getElementById("setup-dob").value;
-  const country = document.getElementById("setup-country").value;
-  const genderEl = document.querySelector('input[name="setup-gender"]:checked');
-  const gender = genderEl ? genderEl.value : "Pria";
-  const inviteCode = document.getElementById("setup-invite").value.trim();
-
-  if (!name || !dob) return alert("Nama dan Tanggal Lahir wajib diisi!");
-
-  const pantalkId = Math.floor(100000 + Math.random() * 900000);
-  await firebase.database().ref("users/" + user.uid).update({
-    uid: user.uid,
-    pantalkId: pantalkId,
-    username: name,
-    dob: dob,
-    country: country,
-    gender: gender,
-    inviteCode: inviteCode,
-    avatar: selectedAvatarBase64,
-    activeTheme: "assets/theme-default.jpg",
-    profileCompleted: true,
-    coins: 400000,
-    diamonds: 0,
-    checkinDay: 0,
-    lastCheckinDate: "",
-    registeredIp: detectedUserIP,
-    createdAt: Date.now()
-  });
-
-  enterMainDashboard(user.uid);
-};
-
-function enterMainDashboard(uid) {
-  const authScreen = document.getElementById("screen-auth");
-  const mainScreen = document.getElementById("screen-main");
-  if (authScreen) {
-    authScreen.classList.add("hidden");
-    authScreen.classList.remove("active");
-  }
-  if (mainScreen) {
-    mainScreen.classList.remove("hidden");
-    mainScreen.classList.add("active");
-  }
-  loadUserProfile(uid);
-  loadRoomList();
-  loadMoments();
 }
 
-// =========================================================
-// 6. TOKO TEMA RUANGAN (GAMBAR 4 DEFAULT + TEMA BERBAYAR)
-// =========================================================
-const ROOM_THEMES = [
-  { id: "default_planet", name: "Emerald Planet (Resmi)", price: 0, url: "assets/theme-default.jpg" },
-  { id: "neon_wave", name: "Cyber Wave", price: 50000, url: "assets/bg-auth.jpg" },
-  { id: "aurora_lotus", name: "Aurora Lotus", price: 150000, url: "assets/bg-main.jpg" }
-];
+function renderDobWheels() {
+  const dayCol = document.getElementById("wheel-day");
+  const monthCol = document.getElementById("wheel-month");
+  const yearCol = document.getElementById("wheel-year");
 
-window.openRoomThemeStore = async function() {
-  if (typeof closeAllSheets === "function") closeAllSheets();
-  const user = firebase.auth().currentUser;
-  const grid = document.getElementById("room-theme-list");
-  const modal = document.getElementById("room-theme-modal");
-  if (!user || !grid || !modal) return;
+  const maxDays = getDaysInMonth(dobState.year, dobState.month);
+  if (dobState.day > maxDays) dobState.day = maxDays;
 
-  const snap = await firebase.database().ref("users/" + user.uid).once("value");
-  const data = snap.val() || {};
-  const owned = data.ownedThemes || { default_planet: true };
-  const activeUrl = data.activeTheme || "assets/theme-default.jpg";
+  const days = Array.from({ length: maxDays }, (_, i) => ({
+    value: i + 1,
+    label: String(i + 1)
+  }));
 
-  grid.innerHTML = "";
-  ROOM_THEMES.forEach((th) => {
-    const isOwned = th.price === 0 || owned[th.id];
-    const isUsed = activeUrl === th.url;
-    const card = document.createElement("div");
-    card.className = "theme-card";
-    card.innerHTML = `
-      <img src="${th.url}" alt="${th.name}">
-      <h5>${th.name}</h5>
-      <button type="button">${isUsed ? "Sedang Dipakai" : (isOwned ? "Pasang Tema" : "🪙 " + th.price.toLocaleString("id-ID"))}</button>
+  const months = I18N[currentLang].months.map((name, idx) => ({
+    value: idx,
+    label: name
+  }));
+
+  const years = [];
+  for (let y = 1950; y <= 2026; y++) {
+    years.push({ value: y, label: String(y) });
+  }
+
+  buildWheelColumn(dayCol, days, dobState.day, (val) => {
+    dobState.day = val;
+    updateDobPreview();
+  });
+
+  buildWheelColumn(monthCol, months, dobState.month, (val) => {
+    dobState.month = val;
+    renderDobWheels(); // Perbarui jumlah hari (misal 30/31/28)
+  });
+
+  buildWheelColumn(yearCol, years, dobState.year, (val) => {
+    dobState.year = val;
+    renderDobWheels();
+  });
+
+  updateDobPreview();
+}
+
+// ==========================================
+// IN-APP GOOGLE ACCOUNT PICKER
+// ==========================================
+function getSavedGoogleAccounts() {
+  try {
+    return JSON.parse(localStorage.getItem("pantalk_google_accounts") || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveGoogleAccountHistory(user) {
+  if (!user || !user.email) return;
+  const list = getSavedGoogleAccounts().filter((a) => a.email !== user.email);
+  list.unshift({
+    name: user.displayName || "Google User",
+    email: user.email,
+    photo: user.photoURL || "assets/logo-pantalk.jpg"
+  });
+  localStorage.setItem("pantalk_google_accounts", JSON.stringify(list.slice(0, 4)));
+}
+
+function triggerGoogleSignIn(loginHintEmail = null) {
+  if (!document.getElementById("agree-terms").checked) {
+    alert("Harap setujui Ketentuan Layanan terlebih dahulu.");
+    return;
+  }
+  const provider = new firebase.auth.GoogleAuthProvider();
+  const params = { prompt: "select_account" };
+  if (loginHintEmail) params.login_hint = loginHintEmail;
+  provider.setCustomParameters(params);
+
+  auth.signInWithPopup(provider)
+    .then((res) => saveGoogleAccountHistory(res.user))
+    .catch((err) => {
+      if (err.code === "auth/popup-blocked") {
+        auth.signInWithRedirect(provider);
+      } else {
+        alert("Google Login Error: " + err.message);
+      }
+    });
+}
+
+document.getElementById("btn-google-open").addEventListener("click", () => {
+  const saved = getSavedGoogleAccounts();
+  if (saved.length === 0) {
+    triggerGoogleSignIn();
+    return;
+  }
+  const listEl = document.getElementById("saved-google-accounts");
+  listEl.innerHTML = "";
+  saved.forEach((acc) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "saved-acc-item";
+    btn.innerHTML = `
+      <img src="${acc.photo}" alt="Avatar" />
+      <div class="saved-acc-info">
+        <div class="saved-acc-name">${acc.name}</div>
+        <div class="saved-acc-email">${acc.email}</div>
+      </div>
     `;
-    card.querySelector("button").onclick = async () => {
-      if (isOwned) {
-        await applyRoomTheme(th.url);
-      } else {
-        if ((data.coins || 0) < th.price) return alert("Koin tidak cukup!");
-        if (!confirm(`Beli tema "${th.name}" seharga ${th.price.toLocaleString("id-ID")} Koin?`)) return;
-        await firebase.database().ref("users/" + user.uid).update({
-          coins: (data.coins || 0) - th.price,
-          [`ownedThemes/${th.id}`]: true
-        });
-        await applyRoomTheme(th.url);
-      }
-      openRoomThemeStore();
-    };
-    grid.appendChild(card);
+    btn.onclick = () => triggerGoogleSignIn(acc.email);
+    listEl.appendChild(btn);
   });
 
-  modal.classList.remove("hidden");
-};
+  document.getElementById("login-methods-box").classList.add("hidden");
+  document.getElementById("inapp-google-picker").classList.remove("hidden");
+});
 
-async function applyRoomTheme(themeUrl) {
-  const user = firebase.auth().currentUser;
-  if (!user) return;
-  await firebase.database().ref(`users/${user.uid}/activeTheme`).set(themeUrl);
-  const roomScreen = document.getElementById("screen-room");
-  if (roomScreen) roomScreen.style.backgroundImage = `url('${themeUrl}')`;
-  if (typeof currentRoomId !== "undefined" && currentRoomId) {
-    await firebase.database().ref(`rooms/${currentRoomId}/themeUrl`).set(themeUrl);
+document.getElementById("btn-close-google-picker").addEventListener("click", () => {
+  document.getElementById("inapp-google-picker").classList.add("hidden");
+  document.getElementById("login-methods-box").classList.remove("hidden");
+});
+
+document.getElementById("btn-google-new-account").addEventListener("click", () => {
+  triggerGoogleSignIn();
+});
+
+// ==========================================
+// FACEBOOK LOGIN (POPUP + FALLBACK REDIRECT TANPA LOOP REFRESH)
+// ==========================================
+document.getElementById("btn-facebook-login").addEventListener("click", () => {
+  if (!document.getElementById("agree-terms").checked) {
+    alert("Harap setujui Ketentuan Layanan terlebih dahulu.");
+    return;
   }
-}
+  const provider = new firebase.auth.FacebookAuthProvider();
+  provider.addScope("public_profile");
+  provider.addScope("email");
 
-// =========================================================
-// 7. PEMANTAU STATUS AUTENTIKASI & NAVIGASI UTAMA
-// =========================================================
-document.addEventListener("DOMContentLoaded", () => {
-  detectIpAndApplyLanguage();
-
-  // Tangkap hasil redirect saat kembali dari halaman browser Facebook
-  firebase.auth().getRedirectResult().then(async (res) => {
-    if (res && res.user) {
-      await recordUserIpSession(res.user, "facebook");
-    }
-  }).catch((err) => {
-    if (err && err.message) console.warn("Redirect info:", err.message);
-  });
-
-  firebase.auth().onAuthStateChanged(async (user) => {
-    const authScreen = document.getElementById("screen-auth");
-    const mainScreen = document.getElementById("screen-main");
-    const stepLogin = document.getElementById("auth-step-login");
-    const stepProfile = document.getElementById("auth-step-profile");
-
-    if (user) {
-      const snap = await firebase.database().ref("users/" + user.uid).once("value");
-      const data = snap.val();
-
-      if (!data || !data.profileCompleted) {
-        if (authScreen) authScreen.classList.remove("hidden");
-        if (mainScreen) mainScreen.classList.add("hidden");
-        if (stepLogin) stepLogin.classList.add("hidden");
-        if (stepProfile) stepProfile.classList.remove("hidden");
-        if (user.displayName) document.getElementById("setup-name").value = user.displayName;
-      } else {
-        enterMainDashboard(user.uid);
-      }
+  auth.signInWithPopup(provider).catch((err) => {
+    if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
+      auth.signInWithRedirect(provider);
+    } else if (err.code === "auth/account-exists-with-different-credential") {
+      alert("Email Facebook ini sudah terdaftar menggunakan metode login lain (Google/HP).");
     } else {
-      if (authScreen) authScreen.classList.remove("hidden");
-      if (mainScreen) mainScreen.classList.add("hidden");
-      if (stepLogin) stepLogin.classList.remove("hidden");
-      if (stepProfile) stepProfile.classList.add("hidden");
+      alert("Facebook Login Error (" + err.code + "): " + err.message);
     }
   });
 });
 
-window.switchMainTab = function(tabName, btnEl) {
-  document.querySelectorAll(".tab-view").forEach(sec => {
-    sec.classList.add("hidden");
-    sec.classList.remove("active");
-  });
-  const target = document.getElementById("view-" + tabName);
-  if (target) {
-    target.classList.remove("hidden");
-    target.classList.add("active");
+// Tangkap hasil redirect Facebook jika memakai fallback redirect
+auth.getRedirectResult().catch((err) => {
+  if (err && err.code) {
+    console.error("Redirect Error:", err);
+    alert("Gagal menyelesaikan redirect Facebook: " + err.message);
   }
-  document.querySelectorAll(".nav-btn").forEach(nav => nav.classList.remove("active"));
-  if (btnEl) btnEl.classList.add("active");
-};
+});
 
-window.loadRoomList = function() {
-  const container = document.getElementById("room-list");
-  if (!container) return;
+// ==========================================
+// LOGIN TELEPON & OTP (DENGAN PENANGANAN FORMAT NOMOR TES FIREBASE)
+// ==========================================
+document.getElementById("btn-show-phone").addEventListener("click", () => {
+  document.getElementById("login-methods-box").classList.add("hidden");
+  document.getElementById("phone-login-box").classList.remove("hidden");
 
-  firebase.database().ref("rooms").on("value", (snapshot) => {
-    container.innerHTML = "";
-    if (!snapshot.exists()) {
-      container.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:24px;grid-column:1/-1;">Belum ada ruang suara aktif. Tekan <b>+ Buat Room</b> untuk mulai!</div>`;
-      return;
+  if (!recaptchaVerifier) {
+    recaptchaVerifier = new firebase.auth.RecaptchaVerifier("recaptcha-container", {
+      size: "invisible"
+    });
+  }
+});
+
+document.getElementById("btn-back-login").addEventListener("click", () => {
+  document.getElementById("phone-login-box").classList.add("hidden");
+  document.getElementById("otp-verify-group").classList.add("hidden");
+  document.getElementById("login-methods-box").classList.remove("hidden");
+});
+
+document.getElementById("btn-send-otp").addEventListener("click", () => {
+  const code = document.getElementById("country-code").value;
+  let rawNum = document.getElementById("phone-number").value.trim().replace(/[^0-9]/g, "");
+  if (rawNum.startsWith("0")) rawNum = rawNum.substring(1);
+
+  if (rawNum.length < 7) {
+    alert("Masukkan nomor telepon yang valid.");
+    return;
+  }
+
+  const fullPhone = code + rawNum;
+  auth.signInWithPhoneNumber(fullPhone, recaptchaVerifier)
+    .then((result) => {
+      confirmationResult = result;
+      document.getElementById("otp-verify-group").classList.remove("hidden");
+      alert("Kode OTP siap diverifikasi untuk " + fullPhone);
+    })
+    .catch((err) => {
+      if (err.code === "auth/operation-not-allowed") {
+        alert(
+          "Wilayah nomor (" + code + ") belum diaktifkan di Firebase.\n" +
+          "Buka Firebase Console > Authentication > Settings > SMS region policy, lalu aktifkan negara tersebut."
+        );
+      } else {
+        alert("Gagal mengirim OTP: " + err.message);
+      }
+      if (window.grecaptcha && recaptchaVerifier) {
+        recaptchaVerifier.render().then((id) => grecaptcha.reset(id));
+      }
+    });
+});
+
+document.getElementById("btn-verify-otp").addEventListener("click", () => {
+  const otp = document.getElementById("otp-code").value.trim();
+  if (!confirmationResult || otp.length < 6) {
+    alert("Masukkan 6 digit kode OTP.");
+    return;
+  }
+  confirmationResult.confirm(otp).catch((err) => {
+    alert("Kode OTP salah atau kedaluwarsa: " + err.message);
+  });
+});
+
+// ==========================================
+// NAVIGASI AUTH STATE & ONBOARDING PROFIL
+// ==========================================
+function switchScreen(screenId) {
+  document.querySelectorAll(".screen").forEach((s) => s.classList.add("hidden"));
+  document.getElementById(screenId).classList.remove("hidden");
+}
+
+auth.onAuthStateChanged(async (user) => {
+  if (!user) {
+    switchScreen("auth-screen");
+    return;
+  }
+
+  const snap = await db.ref("users/" + user.uid).once("value");
+  if (snap.exists() && snap.val().nickname) {
+    enterLobby(snap.val());
+  } else {
+    document.getElementById("input-nickname").value = user.displayName || "";
+    if (user.photoURL) {
+      selectedAvatarData = user.photoURL;
+      document.getElementById("preview-avatar").src = user.photoURL;
     }
-    snapshot.forEach((child) => {
-      const room = child.val();
-      const cover = room.coverUrl || "assets/logo-pantalk.jpg";
-      const card = document.createElement("div");
-      card.className = "room-card";
-      card.innerHTML = `
-        <img src="${cover}" style="width:100%;height:88px;object-fit:cover;border-radius:10px;margin-bottom:6px;">
-        <span class="live-pill">LIVE</span>
-        <h4>${room.title || "PanTalk Party"}</h4>
-        <p>Host: ${room.hostName || "User"}</p>
-      `;
-      card.onclick = () => {
-        if (typeof joinVoiceRoom === "function") {
-          const roomScreen = document.getElementById("screen-room");
-          const coverEl = document.getElementById("active-room-cover");
-          if (roomScreen) roomScreen.style.backgroundImage = `url('${room.themeUrl || "assets/theme-default.jpg"}')`;
-          if (coverEl) coverEl.src = cover;
-          joinVoiceRoom(child.key, room.title);
-        }
-      };
-      container.appendChild(card);
-    });
-  });
-};
+    renderDobWheels();
+    switchScreen("onboarding-screen");
+  }
+});
 
-window.createNewRoom = async function() {
-  const user = firebase.auth().currentUser;
+// Upload Avatar Lokal
+document.getElementById("avatar-file").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    selectedAvatarData = ev.target.result;
+    document.getElementById("preview-avatar").src = selectedAvatarData;
+  };
+  reader.readAsDataURL(file);
+});
+
+// Pilih Gender
+document.querySelectorAll(".gender-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".gender-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedGender = btn.dataset.gender;
+  });
+});
+
+// Simpan Profil Onboarding
+document.getElementById("btn-save-profile").addEventListener("click", async () => {
+  const user = auth.currentUser;
   if (!user) return;
-  const title = prompt("Masukkan Nama Ruang Suara:", "PanTalk Party Asia & Timur Tengah");
-  if (!title) return;
 
-  const snap = await firebase.database().ref("users/" + user.uid).once("value");
-  const profile = snap.val() || {};
-  const roomId = "RM" + Math.floor(10000 + Math.random() * 90000);
-  const userTheme = profile.activeTheme || "assets/theme-default.jpg";
+  const nickname = document.getElementById("input-nickname").value.trim();
+  if (!nickname) {
+    alert("Nama panggilan wajib diisi.");
+    return;
+  }
 
-  await firebase.database().ref("rooms/" + roomId).set({
-    title: title,
-    hostUid: user.uid,
-    hostName: profile.username || "User",
-    coverUrl: "assets/logo-pantalk.jpg",
-    themeUrl: userTheme,
-    createdAt: Date.now()
-  });
+  const dobFormatted = `${dobState.year}-${String(dobState.month + 1).padStart(2, "0")}-${String(dobState.day).padStart(2, "0")}`;
+  const shortId = Math.floor(100000 + Math.random() * 900000);
 
-  const roomScreen = document.getElementById("screen-room");
-  const coverEl = document.getElementById("active-room-cover");
-  if (roomScreen) roomScreen.style.backgroundImage = `url('${userTheme}')`;
-  if (coverEl) coverEl.src = "assets/logo-pantalk.jpg";
-
-  if (typeof joinVoiceRoom === "function") joinVoiceRoom(roomId, title);
-};
-
-window.loadUserProfile = function(uid) {
-  firebase.database().ref("users/" + uid).on("value", (snap) => {
-    const data = snap.val();
-    if (!data) return;
-    const coinsFormatted = (data.coins || 0).toLocaleString("id-ID");
-    const diamondsFormatted = (data.diamonds || 0).toLocaleString("id-ID");
-
-    const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
-    setEl("hdr-coins", coinsFormatted);
-    setEl("hdr-diamonds", diamondsFormatted);
-    setEl("prof-coins", coinsFormatted);
-    setEl("prof-diamonds", diamondsFormatted);
-    setEl("modal-coins", coinsFormatted);
-    setEl("modal-diamonds", diamondsFormatted);
-    setEl("gift-wallet-bal", coinsFormatted);
-    setEl("prof-name", data.username);
-    setEl("prof-uid", `ID: ${data.pantalkId || "000000"} • ${data.country || ""}`);
-
-    const avatarImg = document.getElementById("prof-avatar-img");
-    if (avatarImg) avatarImg.src = data.avatar || "assets/logo-pantalk.jpg";
-  });
-};
-
-window.postMoment = async function() {
-  const user = firebase.auth().currentUser;
-  const input = document.getElementById("moment-input");
-  if (!user || !input || !input.value.trim()) return;
-  const text = input.value.trim();
-  input.value = "";
-  const snap = await firebase.database().ref("users/" + user.uid).once("value");
-  const profile = snap.val() || {};
-  await firebase.database().ref("moments").push({
+  const profileData = {
     uid: user.uid,
-    username: profile.username || "User",
-    text: text,
-    timestamp: Date.now()
-  });
-};
+    pantalkId: shortId,
+    nickname,
+    gender: selectedGender,
+    dob: dobFormatted,
+    server: currentLang,
+    avatar: selectedAvatarData,
+    createdAt: Date.now()
+  };
 
-window.loadMoments = function() {
-  const feed = document.getElementById("moment-feed");
-  if (!feed) return;
-  firebase.database().ref("moments").limitToLast(20).on("value", (snap) => {
-    feed.innerHTML = "";
-    const items = [];
-    snap.forEach((c) => items.unshift(c.val()));
-    items.forEach((m) => {
-      const div = document.createElement("div");
-      div.className = "moment-item";
-      div.innerHTML = `<b>${m.username}</b><p>${m.text}</p>`;
-      feed.appendChild(div);
-    });
-  });
-};
+  await db.ref("users/" + user.uid).set(profileData);
+  enterLobby(profileData);
+});
 
-window.logoutUser = function() {
-  firebase.auth().signOut();
-};
+function enterLobby(profile) {
+  document.getElementById("lobby-avatar").src = profile.avatar || "assets/logo-pantalk.jpg";
+  document.getElementById("lobby-name").textContent = profile.nickname;
+  document.getElementById("lobby-meta").textContent =
+    `ID: ${profile.pantalkId || "100001"} • ${(profile.server || currentLang).toUpperCase()}`;
+  switchScreen("main-screen");
+}
+
+document.getElementById("btn-logout").addEventListener("click", () => {
+  auth.signOut();
+});
+
+document.querySelectorAll(".srv-btn").forEach((btn) => {
+  btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
+});
+
+// Mulai Deteksi IP & Roda Tanggal
+detectRegionByIP();
+renderDobWheels();
