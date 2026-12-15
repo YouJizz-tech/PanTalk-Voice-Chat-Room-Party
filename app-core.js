@@ -5,7 +5,7 @@ const fbAuth = typeof auth !== "undefined" ? auth : firebase.auth();
 const fbDb = typeof db !== "undefined" ? db : firebase.database();
 
 // ==========================================
-// 2. KAMUS MULTI-BAHASA (SEMUA SERVER)
+// 2. KAMUS MULTI-BAHASA & KONSTANTA KEAMANAN
 // ==========================================
 const I18N = {
   id: {
@@ -15,8 +15,11 @@ const I18N = {
     fb: "Lanjutkan dengan Facebook",
     or: "ATAU",
     phone: "Masuk dengan Nomor Telepon",
-    chooseGoogle: "Pilih Akun Google",
-    addGoogle: "Gunakan Akun Google Lain",
+    googleLoading: "Memuat akun Google...",
+    sheetTitle: "Pilih akun",
+    sheetSub: "untuk melanjutkan ke PanTalk",
+    useAnother: "Gunakan akun lain",
+    sheetFooter: "Untuk melanjutkan, Google akan membagikan nama, alamat email, dan foto profil Anda dengan PanTalk.",
     sendOtp: "Kirim Kode OTP",
     verifyOtp: "Verifikasi & Masuk",
     backLogin: "← Kembali ke Pilihan Login",
@@ -40,8 +43,11 @@ const I18N = {
     fb: "Continue with Facebook",
     or: "OR",
     phone: "Sign in with Phone Number",
-    chooseGoogle: "Choose a Google Account",
-    addGoogle: "Use Another Google Account",
+    googleLoading: "Loading Google accounts...",
+    sheetTitle: "Choose an account",
+    sheetSub: "to continue to PanTalk",
+    useAnother: "Use another account",
+    sheetFooter: "To continue, Google will share your name, email address, and profile picture with PanTalk.",
     sendOtp: "Send OTP Code",
     verifyOtp: "Verify & Sign In",
     backLogin: "← Back to Login Options",
@@ -65,8 +71,11 @@ const I18N = {
     fb: "المتابعة باستخدام Facebook",
     or: "أو",
     phone: "تسجيل الدخول برقم الهاتف",
-    chooseGoogle: "اختر حساب Google",
-    addGoogle: "استخدام حساب Google آخر",
+    googleLoading: "جارٍ تحميل حسابات Google...",
+    sheetTitle: "اختيار حساب",
+    sheetSub: "للمتابعة إلى PanTalk",
+    useAnother: "استخدام حساب آخر",
+    sheetFooter: "للمتابعة، ستشارك Google اسمك وعنوان بريدك الإلكتروني وصورة ملفك الشخصي مع PanTalk.",
     sendOtp: "إرسال رمز التحقق",
     verifyOtp: "تأكيد والدخول",
     backLogin: "→ العودة إلى خيارات الدخول",
@@ -85,12 +94,153 @@ const I18N = {
   }
 };
 
+const GOOGLE_AVATAR_COLORS = [
+  "#8e24aa", "#d84315", "#8d6e63", "#5e35b1",
+  "#00897b", "#c2185b", "#1e88e5", "#3949ab"
+];
+
+const NEW_USER_BONUS_COINS = 400000;
+const ALLOWED_HOSTS = [
+  "youjizz-tech.github.io",
+  "pantalk-308da.web.app",
+  "pantalk-308da.firebaseapp.com"
+];
+
 let currentLang = "id";
 let selectedGender = "male";
 let selectedAvatarData = "assets/logo-pantalk.jpg";
 let confirmationResult = null;
 let recaptchaVerifier = null;
 let dobState = { day: 1, month: 0, year: 2000 };
+
+// ==========================================
+// 3. SISTEM DETEKSI KLONING & 1 AKUN 1 PERANGKAT
+// ==========================================
+function showBlockedNotice() {
+  const box = document.getElementById("blocked-notice-box");
+  if (box) {
+    box.classList.remove("hidden");
+  }
+}
+
+function hideBlockedNotice() {
+  const box = document.getElementById("blocked-notice-box");
+  if (box) {
+    box.classList.add("hidden");
+  }
+}
+
+// Deteksi Aplikasi Kloning (Parallel Space, Dual Space, VirtualApp, WebView tidak resmi)
+function isClonedOrSuspiciousApp() {
+  const host = window.location.hostname;
+  const ua = navigator.userAgent || "";
+
+  if (host && !ALLOWED_HOSTS.includes(host) && host !== "localhost" && host !== "127.0.0.1") {
+    return true;
+  }
+
+  if (navigator.webdriver) {
+    return true;
+  }
+
+  const cloneSignatures = ["VirtualApp", "ParallelSpace", "DualSpace", "MultiAccount", "LBE_", "AppCloner"];
+  if (cloneSignatures.some((sig) => ua.includes(sig))) {
+    return true;
+  }
+
+  if (!window.indexedDB || !window.localStorage) {
+    return true;
+  }
+
+  return false;
+}
+
+// Sidik Jari Perangkat Keras Fisik (Tahan Hapus Data / Clear Cache / Kloning)
+// 2 atau 3 HP berbeda di WiFi yang sama akan memiliki Hardware Fingerprint BERBEDA sehingga tetap BOLEH daftar.
+async function getHardwareDeviceId() {
+  const parts = [
+    navigator.userAgent,
+    navigator.language,
+    screen.width + "x" + screen.height + "x" + screen.colorDepth,
+    new Date().getTimezoneOffset(),
+    navigator.hardwareConcurrency || "0",
+    navigator.deviceMemory || "0",
+    navigator.platform || ""
+  ];
+
+  try {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    ctx.textBaseline = "top";
+    ctx.font = "14px 'Arial'";
+    ctx.fillStyle = "#00ff88";
+    ctx.fillRect(10, 10, 80, 25);
+    ctx.fillStyle = "#03121a";
+    ctx.fillText("PanTalk-Device-Lock", 12, 14);
+    parts.push(canvas.toDataURL());
+  } catch (e) {
+    parts.push("no-canvas");
+  }
+
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    if (debugInfo) {
+      parts.push(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL));
+    }
+  } catch (e) {
+    parts.push("no-webgl");
+  }
+
+  const raw = parts.join("|||");
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .substring(0, 32);
+}
+
+// Cek apakah perangkat ini sudah terikat dengan akun lain
+async function validateSingleDevicePolicy(uid) {
+  if (isClonedOrSuspiciousApp()) {
+    return false;
+  }
+
+  const deviceId = await getHardwareDeviceId();
+  const localBoundUid = localStorage.getItem("pantalk_bound_uid");
+
+  // 1. Cek ikatan lokal di perangkat
+  if (localBoundUid && localBoundUid !== uid) {
+    return false;
+  }
+
+  // 2. Cek ikatan permanen di Firebase deviceRegistry
+  const deviceRef = fbDb.ref("deviceRegistry/" + deviceId);
+  const snap = await deviceRef.once("value");
+  const existing = snap.val();
+
+  if (existing && existing.uid && existing.uid !== uid) {
+    return false;
+  }
+
+  return true;
+}
+
+async function bindDeviceToUser(uid) {
+  const deviceId = await getHardwareDeviceId();
+  localStorage.setItem("pantalk_bound_uid", uid);
+  localStorage.setItem("pantalk_device_id", deviceId);
+
+  const deviceRef = fbDb.ref("deviceRegistry/" + deviceId);
+  const snap = await deviceRef.once("value");
+  if (!snap.exists()) {
+    await deviceRef.set({
+      uid: uid,
+      boundAt: Date.now()
+    });
+  }
+  return deviceId;
+}
 
 function isTermsAgreed() {
   const cb = document.getElementById("agree-terms");
@@ -102,56 +252,57 @@ function isTermsAgreed() {
 }
 
 // ==========================================
-// 3. PASANG EVENT SEMUA TOMBOL SAAT HALAMAN SIAP
+// 4. INISIALISASI EVENT TOMBOL UTAMA
 // ==========================================
 function initPanTalkApp() {
-  // Tombol Buka Pemilih Akun Google di Beranda Login
+  // Jika dibuka di aplikasi kloning, langsung tampilkan notif blokir di halaman login
+  if (isClonedOrSuspiciousApp()) {
+    showBlockedNotice();
+  }
+
+  // Tombol Google -> Jeda Loading 3 Detik -> Sheet Pemilih Akun In-App
   const btnGoogleOpen = document.getElementById("btn-google-open");
   if (btnGoogleOpen) {
     btnGoogleOpen.onclick = () => {
-      if (!isTermsAgreed()) return;
-
-      const saved = getSavedGoogleAccounts();
-      if (saved.length === 0) {
-        triggerGoogleSignIn();
+      if (isClonedOrSuspiciousApp()) {
+        showBlockedNotice();
         return;
       }
+      if (!isTermsAgreed()) return;
 
-      const listEl = document.getElementById("saved-google-accounts");
-      listEl.innerHTML = "";
-      saved.forEach((acc) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "saved-acc-item";
-        btn.innerHTML = `
-          <img src="${acc.photo}" alt="Avatar" />
-          <div class="saved-acc-info">
-            <div class="saved-acc-name">${acc.name}</div>
-            <div class="saved-acc-email">${acc.email}</div>
-          </div>
-        `;
-        btn.onclick = () => triggerGoogleSignIn(acc.email);
-        listEl.appendChild(btn);
-      });
+      const loaderModal = document.getElementById("google-loading-modal");
+      loaderModal.classList.remove("hidden");
 
-      document.getElementById("login-methods-box").classList.add("hidden");
-      document.getElementById("inapp-google-picker").classList.remove("hidden");
+      setTimeout(() => {
+        loaderModal.classList.add("hidden");
+        renderInAppGoogleSheet();
+        document.getElementById("inapp-google-sheet").classList.remove("hidden");
+      }, 3000);
     };
   }
 
-  // Tombol Tutup Picker Google & Tambah Akun Google Baru
-  const btnCloseGoogle = document.getElementById("btn-close-google-picker");
-  if (btnCloseGoogle) {
-    btnCloseGoogle.onclick = () => {
-      document.getElementById("inapp-google-picker").classList.add("hidden");
-      document.getElementById("login-methods-box").classList.remove("hidden");
+  // Tutup Sheet Pemilih Akun Google In-App
+  const btnCloseSheet = document.getElementById("btn-close-google-sheet");
+  if (btnCloseSheet) {
+    btnCloseSheet.onclick = () => {
+      document.getElementById("inapp-google-sheet").classList.add("hidden");
     };
   }
 
+  const sheetBackdrop = document.getElementById("inapp-google-sheet");
+  if (sheetBackdrop) {
+    sheetBackdrop.onclick = (e) => {
+      if (e.target === sheetBackdrop) {
+        sheetBackdrop.classList.add("hidden");
+      }
+    };
+  }
+
+  // Tombol "Gunakan akun lain" di dalam Sheet
   const btnGoogleNew = document.getElementById("btn-google-new-account");
   if (btnGoogleNew) {
     btnGoogleNew.onclick = () => {
-      if (!isTermsAgreed()) return;
+      document.getElementById("inapp-google-sheet").classList.add("hidden");
       triggerGoogleSignIn();
     };
   }
@@ -160,6 +311,10 @@ function initPanTalkApp() {
   const btnFb = document.getElementById("btn-facebook-login");
   if (btnFb) {
     btnFb.onclick = () => {
+      if (isClonedOrSuspiciousApp()) {
+        showBlockedNotice();
+        return;
+      }
       if (!isTermsAgreed()) return;
 
       const provider = new firebase.auth.FacebookAuthProvider();
@@ -182,6 +337,10 @@ function initPanTalkApp() {
   const btnShowPhone = document.getElementById("btn-show-phone");
   if (btnShowPhone) {
     btnShowPhone.onclick = () => {
+      if (isClonedOrSuspiciousApp()) {
+        showBlockedNotice();
+        return;
+      }
       if (!isTermsAgreed()) return;
 
       document.getElementById("login-methods-box").classList.add("hidden");
@@ -278,7 +437,7 @@ function initPanTalkApp() {
     };
   });
 
-  // Simpan Profil Onboarding
+  // Simpan Profil Onboarding (1 Akun 1 Perangkat + Bonus 400.000 Koin User Baru)
   const btnSaveProfile = document.getElementById("btn-save-profile");
   if (btnSaveProfile) {
     btnSaveProfile.onclick = async () => {
@@ -291,22 +450,54 @@ function initPanTalkApp() {
         return;
       }
 
-      const dobFormatted = `${dobState.year}-${String(dobState.month + 1).padStart(2, "0")}-${String(dobState.day).padStart(2, "0")}`;
-      const shortId = Math.floor(100000 + Math.random() * 900000);
+      btnSaveProfile.disabled = true;
 
-      const profileData = {
-        uid: user.uid,
-        pantalkId: shortId,
-        nickname,
-        gender: selectedGender,
-        dob: dobFormatted,
-        server: currentLang,
-        avatar: selectedAvatarData,
-        createdAt: Date.now()
-      };
+      try {
+        // Pastikan perangkat ini belum terikat dengan akun lain dan bukan aplikasi kloning
+        const isDeviceAllowed = await validateSingleDevicePolicy(user.uid);
+        if (!isDeviceAllowed) {
+          await fbAuth.signOut();
+          switchScreen("auth-screen");
+          showBlockedNotice();
+          return;
+        }
 
-      await fbDb.ref("users/" + user.uid).set(profileData);
-      enterLobby(profileData);
+        const userRef = fbDb.ref("users/" + user.uid);
+        const existingSnap = await userRef.once("value");
+
+        // Jika akun ini sudah pernah ada, langsung masuk lobi tanpa klaim bonus ulang
+        if (existingSnap.exists() && existingSnap.val().nickname) {
+          await bindDeviceToUser(user.uid);
+          enterLobby(existingSnap.val());
+          return;
+        }
+
+        const deviceId = await bindDeviceToUser(user.uid);
+        const dobFormatted = `${dobState.year}-${String(dobState.month + 1).padStart(2, "0")}-${String(dobState.day).padStart(2, "0")}`;
+        const shortId = Math.floor(100000 + Math.random() * 900000);
+
+        const profileData = {
+          uid: user.uid,
+          pantalkId: shortId,
+          nickname,
+          gender: selectedGender,
+          dob: dobFormatted,
+          server: currentLang,
+          avatar: selectedAvatarData,
+          coins: NEW_USER_BONUS_COINS,
+          diamonds: 0,
+          deviceId: deviceId,
+          newUserBonusClaimed: true,
+          createdAt: Date.now()
+        };
+
+        await userRef.set(profileData);
+        enterLobby(profileData);
+      } catch (err) {
+        alert("Gagal menyimpan profil: " + err.message);
+      } finally {
+        btnSaveProfile.disabled = false;
+      }
     };
   }
 
@@ -327,9 +518,25 @@ function initPanTalkApp() {
       return;
     }
 
+    // Validasi ketat 1 Akun 1 Perangkat setiap kali sesi login terdeteksi
+    const isDeviceAllowed = await validateSingleDevicePolicy(user.uid);
+    if (!isDeviceAllowed) {
+      await fbAuth.signOut();
+      switchScreen("auth-screen");
+      showBlockedNotice();
+      return;
+    }
+
+    hideBlockedNotice();
+
+    if (user.email) {
+      saveGoogleAccountHistory(user);
+    }
+
     try {
       const snap = await fbDb.ref("users/" + user.uid).once("value");
       if (snap.exists() && snap.val().nickname) {
+        await bindDeviceToUser(user.uid);
         enterLobby(snap.val());
         return;
       }
@@ -337,6 +544,7 @@ function initPanTalkApp() {
       console.warn("Read profile skipped:", e);
     }
 
+    // User baru yang lolos pengecekan perangkat -> lanjut ke Onboarding
     document.getElementById("input-nickname").value = user.displayName || "";
     if (user.photoURL) {
       selectedAvatarData = user.photoURL;
@@ -351,7 +559,78 @@ function initPanTalkApp() {
 }
 
 // ==========================================
-// 4. FUNGSI PENDUKUNG
+// 5. RENDER SHEET AKUN GOOGLE IN-APP
+// ==========================================
+function getSavedGoogleAccounts() {
+  try {
+    return JSON.parse(localStorage.getItem("pantalk_google_accounts") || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveGoogleAccountHistory(user) {
+  if (!user || !user.email) return;
+  const list = getSavedGoogleAccounts().filter((a) => a.email !== user.email);
+  list.unshift({
+    name: user.displayName || user.email.split("@")[0],
+    email: user.email,
+    photo: user.photoURL || ""
+  });
+  localStorage.setItem("pantalk_google_accounts", JSON.stringify(list.slice(0, 8)));
+}
+
+function renderInAppGoogleSheet() {
+  const listEl = document.getElementById("saved-google-accounts");
+  if (!listEl) return;
+  listEl.innerHTML = "";
+
+  const saved = getSavedGoogleAccounts();
+  saved.forEach((acc, index) => {
+    const initial = (acc.name || acc.email || "G").trim().charAt(0).toUpperCase();
+    const bgColor = GOOGLE_AVATAR_COLORS[index % GOOGLE_AVATAR_COLORS.length];
+
+    const avatarHtml = acc.photo
+      ? `<div class="sheet-avatar-circle"><img src="${acc.photo}" alt="${initial}" onerror="this.parentElement.style.background='${bgColor}';this.parentElement.textContent='${initial}';" /></div>`
+      : `<div class="sheet-avatar-circle" style="background:${bgColor}">${initial}</div>`;
+
+    const rowBtn = document.createElement("button");
+    rowBtn.type = "button";
+    rowBtn.className = "sheet-account-row";
+    rowBtn.innerHTML = `
+      ${avatarHtml}
+      <div class="sheet-acc-details">
+        <div class="sheet-acc-name">${acc.name}</div>
+        <div class="sheet-acc-email">${acc.email}</div>
+      </div>
+    `;
+    rowBtn.onclick = () => {
+      document.getElementById("inapp-google-sheet").classList.add("hidden");
+      triggerGoogleSignIn(acc.email);
+    };
+    listEl.appendChild(rowBtn);
+  });
+}
+
+function triggerGoogleSignIn(loginHintEmail = null) {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  const params = { prompt: "select_account" };
+  if (loginHintEmail) params.login_hint = loginHintEmail;
+  provider.setCustomParameters(params);
+
+  fbAuth.signInWithPopup(provider)
+    .then((res) => saveGoogleAccountHistory(res.user))
+    .catch((err) => {
+      if (err.code === "auth/popup-blocked") {
+        fbAuth.signInWithRedirect(provider);
+      } else if (err.code !== "auth/popup-closed-by-user") {
+        alert("Google Login Error: " + err.message);
+      }
+    });
+}
+
+// ==========================================
+// 6. BAHASA, IP, RODA TANGGAL LAHIR & LOBBY
 // ==========================================
 function applyLanguage(lang) {
   currentLang = I18N[lang] ? lang : "en";
@@ -368,8 +647,11 @@ function applyLanguage(lang) {
   document.getElementById("txt-fb-login").textContent = t.fb;
   document.getElementById("txt-or").textContent = t.or;
   document.getElementById("txt-phone-login").textContent = t.phone;
-  document.getElementById("txt-choose-google").textContent = t.chooseGoogle;
-  document.getElementById("txt-add-google").textContent = t.addGoogle;
+  document.getElementById("txt-google-loading").textContent = t.googleLoading;
+  document.getElementById("txt-sheet-title").textContent = t.sheetTitle;
+  document.getElementById("txt-sheet-sub").textContent = t.sheetSub;
+  document.getElementById("txt-use-another").textContent = t.useAnother;
+  document.getElementById("txt-sheet-footer").textContent = t.sheetFooter;
   document.getElementById("btn-send-otp").textContent = t.sendOtp;
   document.getElementById("btn-verify-otp").textContent = t.verifyOtp;
   document.getElementById("btn-back-login").textContent = t.backLogin;
@@ -492,59 +774,29 @@ function renderDobWheels() {
   updateDobPreview();
 }
 
-function getSavedGoogleAccounts() {
-  try {
-    return JSON.parse(localStorage.getItem("pantalk_google_accounts") || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function saveGoogleAccountHistory(user) {
-  if (!user || !user.email) return;
-  const list = getSavedGoogleAccounts().filter((a) => a.email !== user.email);
-  list.unshift({
-    name: user.displayName || "Google User",
-    email: user.email,
-    photo: user.photoURL || "assets/logo-pantalk.jpg"
-  });
-  localStorage.setItem("pantalk_google_accounts", JSON.stringify(list.slice(0, 4)));
-}
-
-function triggerGoogleSignIn(loginHintEmail = null) {
-  const provider = new firebase.auth.GoogleAuthProvider();
-  const params = { prompt: "select_account" };
-  if (loginHintEmail) params.login_hint = loginHintEmail;
-  provider.setCustomParameters(params);
-
-  fbAuth.signInWithPopup(provider)
-    .then((res) => saveGoogleAccountHistory(res.user))
-    .catch((err) => {
-      if (err.code === "auth/popup-blocked") {
-        fbAuth.signInWithRedirect(provider);
-      } else {
-        alert("Google Login Error: " + err.message);
-      }
-    });
-}
-
 function switchScreen(screenId) {
   document.querySelectorAll(".screen").forEach((s) => s.classList.add("hidden"));
   document.getElementById(screenId).classList.remove("hidden");
 }
 
 function enterLobby(profile) {
+  if (typeof userProfile !== "undefined") {
+    userProfile.uid = profile.uid || "";
+    userProfile.name = profile.nickname || "User";
+    userProfile.coins = Number(profile.coins || 0);
+    userProfile.diamonds = Number(profile.diamonds || 0);
+  }
+
+  const formattedCoins = Number(profile.coins || 0).toLocaleString("id-ID");
   document.getElementById("lobby-avatar").src = profile.avatar || "assets/logo-pantalk.jpg";
   document.getElementById("lobby-name").textContent = profile.nickname;
   document.getElementById("lobby-meta").textContent =
-    `ID: ${profile.pantalkId || "100001"} • ${(profile.server || currentLang).toUpperCase()}`;
+    `ID: ${profile.pantalkId || "100001"} • 🪙 ${formattedCoins}`;
   switchScreen("main-screen");
 }
 
-// Jalankan langsung jika DOM sudah siap, atau saat DOMContentLoaded
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initPanTalkApp);
 } else {
   initPanTalkApp();
-      }
-    
+               }
