@@ -118,19 +118,14 @@ let dobState = { day: 1, month: 0, year: 2000 };
 // ==========================================
 function showBlockedNotice() {
   const box = document.getElementById("blocked-notice-box");
-  if (box) {
-    box.classList.remove("hidden");
-  }
+  if (box) box.classList.remove("hidden");
 }
 
 function hideBlockedNotice() {
   const box = document.getElementById("blocked-notice-box");
-  if (box) {
-    box.classList.add("hidden");
-  }
+  if (box) box.classList.add("hidden");
 }
 
-// Deteksi Aplikasi Kloning (Parallel Space, Dual Space, VirtualApp, WebView tidak resmi)
 function isClonedOrSuspiciousApp() {
   const host = window.location.hostname;
   const ua = navigator.userAgent || "";
@@ -138,25 +133,19 @@ function isClonedOrSuspiciousApp() {
   if (host && !ALLOWED_HOSTS.includes(host) && host !== "localhost" && host !== "127.0.0.1") {
     return true;
   }
-
   if (navigator.webdriver) {
     return true;
   }
-
   const cloneSignatures = ["VirtualApp", "ParallelSpace", "DualSpace", "MultiAccount", "LBE_", "AppCloner"];
   if (cloneSignatures.some((sig) => ua.includes(sig))) {
     return true;
   }
-
   if (!window.indexedDB || !window.localStorage) {
     return true;
   }
-
   return false;
 }
 
-// Sidik Jari Perangkat Keras Fisik (Tahan Hapus Data / Clear Cache / Kloning)
-// 2 atau 3 HP berbeda di WiFi yang sama akan memiliki Hardware Fingerprint BERBEDA sehingga tetap BOLEH daftar.
 async function getHardwareDeviceId() {
   const parts = [
     navigator.userAgent,
@@ -200,7 +189,6 @@ async function getHardwareDeviceId() {
     .substring(0, 32);
 }
 
-// Cek apakah perangkat ini sudah terikat dengan akun lain
 async function validateSingleDevicePolicy(uid) {
   if (isClonedOrSuspiciousApp()) {
     return false;
@@ -209,12 +197,10 @@ async function validateSingleDevicePolicy(uid) {
   const deviceId = await getHardwareDeviceId();
   const localBoundUid = localStorage.getItem("pantalk_bound_uid");
 
-  // 1. Cek ikatan lokal di perangkat
   if (localBoundUid && localBoundUid !== uid) {
     return false;
   }
 
-  // 2. Cek ikatan permanen di Firebase deviceRegistry
   const deviceRef = fbDb.ref("deviceRegistry/" + deviceId);
   const snap = await deviceRef.once("value");
   const existing = snap.val();
@@ -255,7 +241,6 @@ function isTermsAgreed() {
 // 4. INISIALISASI EVENT TOMBOL UTAMA
 // ==========================================
 function initPanTalkApp() {
-  // Jika dibuka di aplikasi kloning, langsung tampilkan notif blokir di halaman login
   if (isClonedOrSuspiciousApp()) {
     showBlockedNotice();
   }
@@ -320,6 +305,12 @@ function initPanTalkApp() {
       const provider = new firebase.auth.FacebookAuthProvider();
       provider.addScope("public_profile");
       provider.addScope("email");
+
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isMobile) {
+        fbAuth.signInWithRedirect(provider);
+        return;
+      }
 
       fbAuth.signInWithPopup(provider).catch((err) => {
         if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
@@ -453,7 +444,6 @@ function initPanTalkApp() {
       btnSaveProfile.disabled = true;
 
       try {
-        // Pastikan perangkat ini belum terikat dengan akun lain dan bukan aplikasi kloning
         const isDeviceAllowed = await validateSingleDevicePolicy(user.uid);
         if (!isDeviceAllowed) {
           await fbAuth.signOut();
@@ -465,7 +455,6 @@ function initPanTalkApp() {
         const userRef = fbDb.ref("users/" + user.uid);
         const existingSnap = await userRef.once("value");
 
-        // Jika akun ini sudah pernah ada, langsung masuk lobi tanpa klaim bonus ulang
         if (existingSnap.exists() && existingSnap.val().nickname) {
           await bindDeviceToUser(user.uid);
           enterLobby(existingSnap.val());
@@ -507,18 +496,26 @@ function initPanTalkApp() {
     btnLogout.onclick = () => fbAuth.signOut();
   }
 
-  // Pantau Status Login Firebase
-  fbAuth.getRedirectResult().catch((err) => {
-    if (err && err.code) console.error("Redirect Error:", err);
-  });
+  // Tangkap hasil Redirect Login (Android / Mobile)
+  fbAuth.getRedirectResult()
+    .then((result) => {
+      if (result && result.user && result.user.email) {
+        saveGoogleAccountHistory(result.user);
+      }
+    })
+    .catch((err) => {
+      if (err && err.code && err.code !== "auth/popup-closed-by-user") {
+        console.error("Redirect Error:", err);
+      }
+    });
 
+  // Pantau Status Login Firebase
   fbAuth.onAuthStateChanged(async (user) => {
     if (!user) {
       switchScreen("auth-screen");
       return;
     }
 
-    // Validasi ketat 1 Akun 1 Perangkat setiap kali sesi login terdeteksi
     const isDeviceAllowed = await validateSingleDevicePolicy(user.uid);
     if (!isDeviceAllowed) {
       await fbAuth.signOut();
@@ -544,7 +541,6 @@ function initPanTalkApp() {
       console.warn("Read profile skipped:", e);
     }
 
-    // User baru yang lolos pengecekan perangkat -> lanjut ke Onboarding
     document.getElementById("input-nickname").value = user.displayName || "";
     if (user.photoURL) {
       selectedAvatarData = user.photoURL;
@@ -617,6 +613,12 @@ function triggerGoogleSignIn(loginHintEmail = null) {
   const params = { prompt: "select_account" };
   if (loginHintEmail) params.login_hint = loginHintEmail;
   provider.setCustomParameters(params);
+
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (isMobile) {
+    fbAuth.signInWithRedirect(provider);
+    return;
+  }
 
   fbAuth.signInWithPopup(provider)
     .then((res) => saveGoogleAccountHistory(res.user))
@@ -799,4 +801,4 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initPanTalkApp);
 } else {
   initPanTalkApp();
-               }
+}
