@@ -5,11 +5,15 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-body {
+html, body {
+  width: 100%;
+  max-width: 100vw;
+  height: 100%;
   background: #070b14;
   color: #ffffff;
-  min-height: 100vh;
   overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
 }
 
 .hidden {
@@ -17,24 +21,32 @@ body {
 }
 
 .screen {
-  min-height: 100vh;
   width: 100%;
+  min-height: 100dvh;
   position: relative;
 }
 
-/* AUTH SCREEN */
+/* ========================================================
+   1. AUTH SCREEN (TERKUNCI ANTI-ZOOM)
+   ======================================================== */
 #auth-screen {
-  background: url("assets/bg-auth.jpg") center/cover no-repeat;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  background: url("assets/bg-auth.jpg") center center / cover no-repeat;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+  overflow-y: auto;
 }
 
 .auth-overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background: linear-gradient(180deg, rgba(6, 12, 24, 0.72), rgba(5, 9, 18, 0.94));
+  pointer-events: none;
 }
 
 .auth-container {
@@ -43,6 +55,7 @@ body {
   width: 100%;
   max-width: 400px;
   text-align: center;
+  margin: auto;
 }
 
 .logo-frame {
@@ -98,14 +111,15 @@ body {
   font-weight: 700;
   border-color: transparent;
 }
-/* KOLOM NOTIFIKASI BLOKIR (PUTIH CERAH, TEKS HITAM, GARIS CAHAYA PUTIH TIPIS) */
+
+/* NOTIFIKASI BLOKIR PERANGKAT (PUTIH CERAH, TEKS HITAM, GARIS CAHAYA PUTIH TIPIS) */
 .blocked-notice-card {
   width: 100%;
   background: #ffffff;
-  color: #0b0f19;
+  color: #000000;
   border: 1px solid rgba(255, 255, 255, 0.95);
   box-shadow:
-    0 0 12px rgba(255, 255, 255, 0.78),
+    0 0 12px rgba(255, 255, 255, 0.8),
     0 0 24px rgba(255, 255, 255, 0.35),
     inset 0 0 4px rgba(255, 255, 255, 0.9);
   border-radius: 12px;
@@ -135,7 +149,7 @@ body {
 
 /* AUTH CARDS */
 .auth-card {
-  background: rgba(14, 22, 38, 0.88);
+  background: rgba(14, 22, 38, 0.9);
   border: 1px solid rgba(0, 255, 170, 0.22);
   border-radius: 20px;
   padding: 20px;
@@ -162,6 +176,11 @@ body {
   color: #111827;
 }
 
+.google-g {
+  color: #4285f4;
+  font-weight: 900;
+}
+
 .fb-btn {
   background: #1877f2;
   color: #ffffff;
@@ -185,74 +204,215 @@ body {
   position: relative;
 }
 
-/* IN-APP GOOGLE ACCOUNT PICKER */
-.picker-header {
+/* ========================================================
+   2. OVERLAY LOADING JEDA 3 DETIK IN-APP
+   ======================================================== */
+.inapp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.68);
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  justify-content: center;
+  backdrop-filter: blur(4px);
 }
 
-.picker-header h3 {
-  font-size: 15px;
-  color: #e2e8f0;
+.google-loader-card {
+  background: #ffffff;
+  color: #202124;
+  padding: 26px 32px;
+  border-radius: 18px;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  min-width: 220px;
 }
 
-.close-mini {
-  background: rgba(255, 255, 255, 0.12);
-  border: none;
-  color: #fff;
-  width: 26px;
-  height: 26px;
+.google-spinner {
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 14px;
+  border: 4px solid #e8eaed;
+  border-top-color: #4285f4;
+  border-right-color: #34a853;
+  border-bottom-color: #fbbc05;
+  border-left-color: #ea4335;
   border-radius: 50%;
+  animation: spinGoogle 0.85s linear infinite;
+}
+
+@keyframes spinGoogle {
+  to { transform: rotate(360deg); }
+}
+
+.google-loader-card p {
+  font-size: 14px;
+  font-weight: 600;
+  color: #3c4043;
+}
+
+/* ========================================================
+   3. SHEET PEMILIH AKUN GOOGLE IN-APP
+   ======================================================== */
+.inapp-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.inapp-google-sheet-box {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  max-height: 92dvh;
+  background: #ffffff;
+  color: #202124;
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  padding: 28px 20px 26px;
+  overflow-y: auto;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.35);
+  animation: slideUpSheet 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes slideUpSheet {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.sheet-close-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f1f3f4;
+  color: #5f6368;
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.saved-accounts-list {
+.sheet-header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.sheet-app-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  object-fit: cover;
+  margin: 0 auto 14px;
+  display: block;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+}
+
+.sheet-title {
+  font-size: 22px;
+  font-weight: 500;
+  color: #202124;
+  margin-bottom: 6px;
+}
+
+.sheet-subtitle {
+  font-size: 15px;
+  color: #3c4043;
+}
+
+.sheet-accounts-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
 }
 
-.saved-acc-item {
+.sheet-account-row {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(0, 255, 136, 0.3);
-  padding: 10px 12px;
-  border-radius: 12px;
-  cursor: pointer;
+  gap: 14px;
+  padding: 13px 6px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #e8eaed;
   text-align: left;
-  color: #fff;
+  cursor: pointer;
 }
 
-.saved-acc-item img {
-  width: 34px;
-  height: 34px;
+.sheet-account-row:active,
+.sheet-account-row:hover {
+  background: #f8f9fa;
+}
+
+.sheet-avatar-circle {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
   border-radius: 50%;
-  object-fit: cover;
-}
-
-.saved-acc-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
   overflow: hidden;
 }
 
-.saved-acc-name {
-  font-size: 13px;
-  font-weight: 700;
+.sheet-avatar-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.saved-acc-email {
-  font-size: 11px;
-  color: #94a3b8;
+.add-acc-icon {
+  background: #f1f3f4;
+  color: #5f6368;
+}
+
+.sheet-acc-details {
+  overflow: hidden;
+  flex: 1;
+}
+
+.sheet-acc-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #202124;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* PHONE INPUT */
+.sheet-acc-email {
+  font-size: 12.5px;
+  color: #5f6368;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.use-another-row {
+  border-bottom: none;
+  margin-top: 2px;
+}
+
+.sheet-footer-note {
+  margin-top: 18px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #5f6368;
+  text-align: left;
+}
+
+/* ========================================================
+   4. PHONE INPUT & FORM ELEMENTS
+   ======================================================== */
 .phone-input-group {
   display: flex;
   gap: 8px;
@@ -268,12 +428,12 @@ body {
   color: #ffffff;
   padding: 12px;
   border-radius: 12px;
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
 }
 
 .country-select {
-  width: 105px;
+  width: 108px;
 }
 
 .country-select option {
@@ -325,9 +485,11 @@ body {
   gap: 6px;
 }
 
-/* ONBOARDING & NEON FRAME */
+/* ========================================================
+   5. ONBOARDING & NEON FRAME & 3-COLUMN DOB WHEEL
+   ======================================================== */
 #onboarding-screen {
-  background: url("assets/bg-main.jpg") center/cover no-repeat;
+  background: url("assets/bg-main.jpg") center / cover no-repeat;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -403,7 +565,6 @@ body {
   color: #00ff88;
 }
 
-/* 3-COLUMN SCROLL WHEEL DATE OF BIRTH PICKER */
 .dob-wheel-container {
   position: relative;
   display: grid;
@@ -466,9 +627,11 @@ body {
   font-weight: 600;
 }
 
-/* LOBBY */
+/* ========================================================
+   6. LOBBY SCREEN
+   ======================================================== */
 #main-screen {
-  background: url("assets/bg-main.jpg") center/cover no-repeat;
+  background: url("assets/bg-main.jpg") center / cover no-repeat;
 }
 
 .top-bar {
@@ -555,4 +718,4 @@ body {
   border-radius: 6px;
   margin-bottom: 6px;
   }
-                         
+                              
