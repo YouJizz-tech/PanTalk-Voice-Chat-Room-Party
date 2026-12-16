@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>PanTalk - Voice Chat Rooms & Party</title>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -32,12 +32,10 @@
         <button type="button" class="srv-btn" data-lang="ar">🇸🇦 العربية</button>
       </div>
 
-      <!-- Notifikasi Blokir Perangkat -->
       <div id="blocked-notice-box" class="blocked-notice-card hidden" dir="ltr">
         <span class="blocked-notice-text">Access is temporarily blocked</span>
       </div>
 
-      <!-- Panel Pilihan Login -->
       <div id="login-methods-box" class="auth-card">
         <button type="button" id="btn-google-open" class="social-btn google-btn">
           <span class="btn-icon google-g">G</span>
@@ -57,7 +55,6 @@
         </button>
       </div>
 
-      <!-- Panel Login Telepon & OTP -->
       <div id="phone-login-box" class="auth-card hidden">
         <div class="phone-input-group">
           <select id="country-code" class="country-select">
@@ -71,15 +68,12 @@
           </select>
           <input type="tel" id="phone-number" placeholder="81234567890" />
         </div>
-
         <div id="recaptcha-container"></div>
         <button type="button" id="btn-send-otp" class="primary-btn">Kirim Kode OTP</button>
-
         <div id="otp-verify-group" class="otp-group hidden">
           <input type="text" id="otp-code" maxlength="6" placeholder="Masukkan 6 digit OTP" />
-          <button type="button" id="btn-verify-otp" class="primary-btn success-btn">Verifikasi & Masuk</button>
+          <button type="button" id="btn-verify-otp" class="primary-btn">Verifikasi & Masuk</button>
         </div>
-
         <button type="button" id="btn-back-login" class="link-btn">← Kembali ke Pilihan Login</button>
       </div>
 
@@ -89,7 +83,6 @@
       </p>
     </div>
 
-    <!-- Overlay Loading Jeda 3 Detik -->
     <div id="google-loading-modal" class="inapp-modal-backdrop hidden">
       <div class="google-loader-card">
         <div class="google-spinner"></div>
@@ -97,10 +90,9 @@
       </div>
     </div>
 
-    <!-- Sheet Pemilih Akun Google In-App -->
     <div id="inapp-google-sheet" class="inapp-sheet-backdrop hidden" dir="ltr">
       <div class="inapp-google-sheet-box">
-        <button type="button" id="btn-close-google-sheet" class="sheet-close-btn" aria-label="Tutup">✕</button>
+        <button type="button" id="btn-close-google-sheet" class="sheet-close-btn">✕</button>
         <div class="sheet-header">
           <img src="assets/logo-pantalk.jpg" alt="PanTalk" class="sheet-app-icon" />
           <h2 class="sheet-title" id="txt-sheet-title">Pilih akun</h2>
@@ -108,11 +100,7 @@
         </div>
         <div id="saved-google-accounts" class="sheet-accounts-list"></div>
         <button type="button" id="btn-google-new-account" class="sheet-account-row use-another-row">
-          <div class="sheet-avatar-circle add-acc-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#5f6368">
-              <path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-            </svg>
-          </div>
+          <div class="sheet-avatar-circle add-acc-icon">+</div>
           <div class="sheet-acc-details">
             <div class="sheet-acc-name" id="txt-use-another">Gunakan akun lain</div>
           </div>
@@ -130,7 +118,6 @@
   <section id="onboarding-screen" class="screen hidden">
     <div class="onboarding-card">
       <h2 id="txt-setup-profile">Lengkapi Profil Anda</h2>
-
       <div class="avatar-upload-box">
         <div class="neon-avatar-frame">
           <img id="preview-avatar" src="assets/logo-pantalk.jpg" alt="Avatar" />
@@ -138,12 +125,10 @@
         <label for="avatar-file" class="upload-label" id="txt-change-photo">Ganti Foto Profil</label>
         <input type="file" id="avatar-file" accept="image/*" hidden />
       </div>
-
       <div class="form-group">
         <label id="txt-nickname-lbl">Nama Panggilan</label>
         <input type="text" id="input-nickname" maxlength="20" placeholder="Masukkan nama panggilan..." />
       </div>
-
       <div class="form-group">
         <label id="txt-gender-lbl">Jenis Kelamin</label>
         <div class="gender-row">
@@ -151,7 +136,6 @@
           <button type="button" class="gender-btn" data-gender="female">♀ Perempuan</button>
         </div>
       </div>
-
       <div class="form-group">
         <label id="txt-dob-lbl">Tanggal Lahir</label>
         <div class="dob-wheel-container" dir="ltr">
@@ -162,15 +146,15 @@
         </div>
         <p id="dob-preview-text" class="dob-preview">1 Januari 2000</p>
       </div>
-
       <button type="button" id="btn-save-profile" class="primary-btn">Masuk ke PanTalk</button>
     </div>
   </section>
 
   <!-- ==========================================
-       3. LAYAR UTAMA / LOBBY & PROFIL (screen-main)
+       3. LAYAR UTAMA / LOBBY (screen-main)
        ========================================== -->
   <section id="screen-main" class="screen hidden">
+    <!-- HEADER PROFIL + CHECK-IN + BUAT ROOM -->
     <header class="top-bar">
       <div class="user-pill" onclick="switchLobbyTab('profile')">
         <div class="neon-avatar-mini">
@@ -181,33 +165,97 @@
           <div id="lobby-meta" class="lobby-meta">ID: 100001 • 🪙 400.000</div>
         </div>
       </div>
-      <button type="button" id="btn-open-create-room" class="create-room-pill">+ Buat Room</button>
+      <div class="top-right-actions">
+        <button type="button" id="btn-open-checkin" class="checkin-icon-btn" title="Check-In Harian">🎁</button>
+        <button type="button" id="btn-open-create-room" class="create-room-pill">+ Room</button>
+      </div>
     </header>
 
-    <!-- TAB 1: BERANDA & DAFTAR ROOM -->
+    <!-- TAB 1: HOME / PARTY ROOM -->
     <main id="tab-rooms" class="lobby-content">
-      <div class="room-banner" style="background-image: url('assets/theme-default.jpg');" onclick="joinVoiceRoom('official-party-01', 'PanTalk Official Party')">
-        <div class="room-banner-overlay">
-          <span class="live-badge">🔥 LIVE PARTY • KETUK MASUK</span>
-          <h3>PanTalk Official Room</h3>
-          <p id="lobby-welcome-msg">Selamat datang di ruang obrolan suara!</p>
+      <!-- Bar Kategori Atas -->
+      <div class="category-tabs-bar">
+        <button type="button" class="cat-tab active" data-cat="popular">Popular</button>
+        <button type="button" class="cat-tab" data-cat="new">New</button>
+        <button type="button" class="cat-tab" data-cat="mine">Mine</button>
+        <button type="button" class="cat-tab" data-cat="related">Terkait</button>
+        <button type="button" class="cat-tab" data-cat="follow">Ikuti</button>
+      </div>
+
+      <!-- Banner Proporsional 320x125 -->
+      <div class="banner-wrap">
+        <div class="room-banner-compact" style="background-image: url('assets/theme-default.jpg');" onclick="joinVoiceRoom('official-party-01', 'PanTalk Official Party')">
+          <div class="room-banner-overlay">
+            <span class="live-badge">🔥 LIVE PARTY</span>
+            <h3>PanTalk Official Room</h3>
+            <p id="lobby-welcome-msg">Ruang obrolan suara resmi</p>
+          </div>
         </div>
       </div>
 
+      <!-- 3 Tabel Peringkat: Kontribusi | Pesona | Game -->
+      <div class="rank-mini-grid">
+        <button type="button" class="rank-card-btn" onclick="openRankingModal('contribution')">
+          <span class="rank-card-title">🏆 Kontribusi</span>
+          <div class="rank-mini-podium"><span>🥉</span><span class="p1">🥇</span><span>🥈</span></div>
+        </button>
+        <button type="button" class="rank-card-btn charm-rank" onclick="openRankingModal('charm')">
+          <span class="rank-card-title">💖 Pesona</span>
+          <div class="rank-mini-podium"><span>🥉</span><span class="p1">🥇</span><span>🥈</span></div>
+        </button>
+        <button type="button" class="rank-card-btn game-rank" onclick="openRankingModal('game')">
+          <span class="rank-card-title">🎮 Game</span>
+          <div class="rank-mini-podium"><span>🥉</span><span class="p1">🥇</span><span>🥈</span></div>
+        </button>
+      </div>
+
+      <!-- Filter Region & Bendera -->
+      <div class="region-scroll-bar" id="region-filter-bar">
+        <button type="button" class="region-pill active" data-region="ALL">🌐 All</button>
+        <button type="button" class="region-pill" data-region="ID">🇮🇩 Indonesia</button>
+        <button type="button" class="region-pill" data-region="MY">🇲🇾 Malaysia</button>
+        <button type="button" class="region-pill" data-region="TW">🇹🇼 Taiwan</button>
+        <button type="button" class="region-pill" data-region="HK">🇭🇰 Hongkong</button>
+        <button type="button" class="region-pill" data-region="VN">🇻🇳 Vietnam</button>
+        <button type="button" class="region-pill" data-region="IN">🇮🇳 India</button>
+        <button type="button" class="region-pill" data-region="BD">🇧🇩 Bangladesh</button>
+        <button type="button" class="region-pill" data-region="PK">🇵🇰 Pakistan</button>
+        <button type="button" class="region-pill" data-region="AR">🇸🇦 Arab</button>
+      </div>
+
       <div class="section-header-row">
-        <h4>🎙️ Ruang Obrolan Aktif</h4>
+        <h4 id="lobby-room-section-title">🎙️ Ruang Obrolan Aktif</h4>
         <span class="live-dot-label">● LIVE</span>
       </div>
 
-      <div id="room-list-grid" class="room-grid">
-        <!-- Kartu Room dirender otomatis dari Firebase -->
+      <!-- Grid Room (6 Room: 3 Kiri, 3 Kanan & Scroll Vertikal) -->
+      <div id="room-list-grid" class="room-grid"></div>
+    </main>
+
+    <!-- TAB 2: MOMENT -->
+    <main id="tab-moment" class="lobby-content hidden">
+      <div class="glass-empty-card">
+        <h3>✨ Moment Komunitas</h3>
+        <p>Bagikan foto, status suara, dan momen seru bersama teman di PanTalk.</p>
       </div>
     </main>
 
-    <!-- TAB 2: HALAMAN PROFIL PENGGUNA -->
+    <!-- TAB 3: MESSAGE / DM -->
+    <main id="tab-message" class="lobby-content hidden">
+      <div class="glass-empty-card">
+        <h3>💬 Pesan & Notifikasi</h3>
+        <div id="inbox-list" class="inbox-list">
+          <div class="inbox-item">
+            <strong>Sistem PanTalk</strong>
+            <span>Selamat datang! Kamu mendapatkan bonus 400.000 koin user baru.</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 4: PROFIL SAYA -->
     <main id="tab-profile" class="lobby-content hidden">
       <div class="profile-hero-card">
-        <div class="profile-cover-glow"></div>
         <div class="profile-avatar-large">
           <img id="profile-page-avatar" src="assets/logo-pantalk.jpg" alt="Avatar" />
         </div>
@@ -217,7 +265,12 @@
           <span id="profile-page-gender" class="gender-badge">♂ Laki-laki</span>
           <span id="profile-page-dob" class="dob-badge">🎂 2000-01-01</span>
         </div>
-
+        <div class="mini-badge-strip">
+          <span class="lv-badge vip">VIP</span>
+          <span class="lv-badge wealth">👑 LV.1</span>
+          <span class="lv-badge charm">💖 LV.1</span>
+          <span class="lv-badge game">🎮 LV.1</span>
+        </div>
         <div class="wallet-cards-row">
           <div class="wallet-box coin-box">
             <span class="wallet-label">🪙 Saldo Koin</span>
@@ -229,56 +282,102 @@
           </div>
         </div>
       </div>
-
       <div class="profile-menu-list">
         <button type="button" class="profile-menu-item" onclick="openMyPersonalRoom()">
-          <span>🏠 Masuk ke Room Pribadi Saya</span>
-          <span>›</span>
+          <span>🏠 Masuk ke Room Pribadi Saya</span><span>›</span>
         </button>
         <button type="button" class="profile-menu-item" onclick="openEditProfileModal()">
-          <span>✏️ Edit Nama & Foto Profil</span>
-          <span>›</span>
+          <span>✏️ Edit Nama & Foto Profil</span><span>›</span>
         </button>
         <button type="button" id="btn-logout" class="profile-menu-item danger-menu">
-          <span>🚪 Keluar dari Akun</span>
-          <span>›</span>
+          <span>🚪 Keluar dari Akun</span><span>›</span>
         </button>
       </div>
     </main>
 
-    <!-- NAVIGASI BAWAH LOBBY -->
+    <!-- NAVIGASI BAWAH: Home | Moment | Message | Profil -->
     <nav class="bottom-nav-bar">
       <button type="button" id="nav-btn-rooms" class="nav-tab-btn active" onclick="switchLobbyTab('rooms')">
-        <span class="nav-icon">🎙️</span>
-        <span>Party Room</span>
+        <span class="nav-icon">🏠</span><span>Home</span>
+      </button>
+      <button type="button" id="nav-btn-moment" class="nav-tab-btn" onclick="switchLobbyTab('moment')">
+        <span class="nav-icon">✨</span><span>Moment</span>
+      </button>
+      <button type="button" id="nav-btn-message" class="nav-tab-btn" onclick="switchLobbyTab('message')">
+        <span class="nav-icon">💬</span><span>Message</span>
       </button>
       <button type="button" id="nav-btn-profile" class="nav-tab-btn" onclick="switchLobbyTab('profile')">
-        <span class="nav-icon">👤</span>
-        <span>Profil Saya</span>
+        <span class="nav-icon">👤</span><span>Profil</span>
       </button>
     </nav>
 
-    <!-- MODAL BUAT ROOM BARU -->
+    <!-- MODAL BUAT ROOM (Dengan Opsi Foto Profil Room) -->
     <div id="create-room-modal" class="inapp-modal-backdrop hidden">
       <div class="dark-modal-card">
         <h3>🎙️ Buat Ruang Suara</h3>
+        <div class="avatar-upload-box">
+          <div class="neon-avatar-frame round-frame" style="width:74px;height:74px;">
+            <img id="create-room-preview-photo" src="assets/logo-pantalk.jpg" alt="Room" />
+          </div>
+          <label for="create-room-photo-input" class="upload-label">Foto Profil Room (Opsional)</label>
+          <input type="file" id="create-room-photo-input" accept="image/*" hidden />
+        </div>
         <div class="form-group">
-          <label>Judul Room</label>
+          <label>Nama Ruangan</label>
           <input type="text" id="input-room-title" maxlength="28" placeholder="Contoh: Santai & Musik Malam..." />
         </div>
         <div class="form-group">
-          <label>Kategori</label>
-          <select id="input-room-tag" class="country-select" style="width:100%;">
-            <option value="🎉 Party">🎉 Party & Seru-seruan</option>
-            <option value="🎵 Musik">🎵 Musik & Karaoke</option>
-            <option value="💬 Ngobrol">💬 Ngobrol Santai</option>
-            <option value="🎮 Game">🎮 Main Mini-Game</option>
+          <label>Region</label>
+          <select id="input-room-region" class="country-select" style="width:100%;">
+            <option value="ID">🇮🇩 Indonesia</option>
+            <option value="MY">🇲🇾 Malaysia</option>
+            <option value="TW">🇹🇼 Taiwan</option>
+            <option value="HK">🇭🇰 Hongkong</option>
+            <option value="VN">🇻🇳 Vietnam</option>
+            <option value="IN">🇮🇳 India</option>
+            <option value="BD">🇧🇩 Bangladesh</option>
+            <option value="PK">🇵🇰 Pakistan</option>
+            <option value="AR">🇸🇦 Arab</option>
           </select>
         </div>
         <div class="modal-action-row">
           <button type="button" id="btn-cancel-create-room" class="secondary-btn">Batal</button>
-          <button type="button" id="btn-confirm-create-room" class="primary-btn">Buka Room</button>
+          <button type="button" id="btn-confirm-create-room" class="primary-btn">Simpan & Masuk</button>
         </div>
+      </div>
+    </div>
+
+    <!-- MODAL CHECK-IN HARIAN -->
+    <div id="checkin-modal" class="inapp-modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+      <div class="dark-modal-card">
+        <h3>🎁 Check-In Harian</h3>
+        <p class="modal-sub-text">Klaim bonus koin harianmu setiap hari!</p>
+        <div class="checkin-days-grid">
+          <div class="ci-day active">H1<br><span>+500</span></div>
+          <div class="ci-day">H2<br><span>+1K</span></div>
+          <div class="ci-day">H3<br><span>+2K</span></div>
+          <div class="ci-day">H4<br><span>+3K</span></div>
+          <div class="ci-day">H5<br><span>+5K</span></div>
+          <div class="ci-day">H6<br><span>+8K</span></div>
+          <div class="ci-day ci-big">H7<br><span>+15K</span></div>
+        </div>
+        <button type="button" id="btn-claim-checkin" class="primary-btn" style="margin-top:14px;">Klaim Sekarang</button>
+      </div>
+    </div>
+
+    <!-- MODAL PERINGKAT (Kontribusi / Pesona / Game) -->
+    <div id="ranking-modal" class="inapp-modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+      <div class="dark-modal-card ranking-modal-box">
+        <div class="sheet-top-row">
+          <h3 id="ranking-modal-title">🏆 Peringkat Kontribusi</h3>
+          <button type="button" class="close-mini-btn" onclick="document.getElementById('ranking-modal').classList.add('hidden')">✕</button>
+        </div>
+        <div class="podium-row">
+          <div class="podium-slot p2-slot"><span>🥈 2</span><strong>—</strong></div>
+          <div class="podium-slot p1-slot"><span>🥇 1</span><strong id="rank-top1-name">PanTalk</strong></div>
+          <div class="podium-slot p3-slot"><span>🥉 3</span><strong>—</strong></div>
+        </div>
+        <div id="ranking-list-rows" class="ranking-list-rows"></div>
       </div>
     </div>
 
@@ -308,60 +407,241 @@
   <!-- ==========================================
        4. LAYAR DALAM VOICE ROOM (screen-room)
        ========================================== -->
-  <section id="screen-room" class="screen hidden">
+<section id="screen-room" class="screen hidden">
+    <!-- HEADER ROOM ATAS -->
     <header class="room-top-header">
-      <div class="room-title-box">
-        <h3 id="active-room-title">PanTalk Party Room</h3>
-        <span id="active-room-id">ID Room: official-party-01</span>
+      <div class="room-header-left">
+        <img id="active-room-photo" src="assets/logo-pantalk.jpg" alt="Room" class="room-avatar-circle" />
+        <div class="room-title-meta">
+          <div class="room-name-follow-row">
+            <h3 id="active-room-title">PanTalk Party Room</h3>
+            <button type="button" id="btn-follow-room" class="follow-love-btn" onclick="followCurrentRoom()">💗</button>
+          </div>
+          <span id="active-room-id">ID: 100001</span>
+        </div>
       </div>
-      <button type="button" class="leave-room-btn" onclick="leaveVoiceRoom()">✕ Keluar</button>
+      <div class="room-header-right">
+        <button type="button" class="header-icon-btn" onclick="openRoomShareModal()" title="Share">🔗</button>
+        <button type="button" class="header-icon-btn" onclick="openRoomSettingsModal()" title="Pengaturan">⚙️</button>
+        <button type="button" class="header-icon-btn off-power-btn" onclick="openRoomExitModal()" title="Keluar / Simpan">⏻</button>
+      </div>
     </header>
 
-    <!-- 8 KURSI MIC (TERHUBUNG DENGAN room-voice-game.js) -->
-    <div id="seat-grid" class="seat-grid-container"></div>
+    <!-- GRID KURSI MIC (8 / 12 / 20 KURSI) -->
+    <div id="seat-grid" class="seat-grid-container seats-8"></div>
 
     <!-- KOTAK CHAT ROOM -->
     <div id="room-chat-box" class="room-chat-messages"></div>
 
-    <!-- KONTROL BAWAH ROOM -->
+    <!-- BILAH KONTROL BAWAH ROOM -->
     <div class="room-bottom-controls">
       <form id="room-chat-form" class="room-chat-form">
-        <input type="text" id="room-chat-input" placeholder="Ketik pesan di room..." autocomplete="off" />
+        <input type="text" id="room-chat-input" placeholder="Ketik pesan..." autocomplete="off" />
         <button type="submit" class="send-chat-btn">➤</button>
       </form>
-      <button type="button" id="btn-room-mic" class="room-tool-btn" onclick="toggleRoomMic()" disabled>🎙️</button>
-      <button type="button" class="room-tool-btn gift-tool-btn" onclick="openGiftDrawer()">🎁</button>
-      <button type="button" class="room-tool-btn game-tool-btn" onclick="openGameDrawer()">🎮</button>
+      <button type="button" id="btn-room-speaker" class="room-tool-btn" onclick="toggleRoomSpeaker()" title="Speaker">🔊</button>
+      <button type="button" id="btn-room-mic" class="room-tool-btn hidden" onclick="toggleRoomMic()" title="Mic">🎙️</button>
+      <button type="button" class="room-tool-btn msg-tool-btn" onclick="openRoomInboxNotice()" title="Pesan">
+        💬<span class="red-notif-dot"></span>
+      </button>
+      <button type="button" class="room-tool-btn" onclick="openRoomExtraBox()" title="Ampao & Efek">⊞</button>
+      <button type="button" class="room-tool-btn gift-tool-btn" onclick="openGiftDrawer()" title="Gift">🎁</button>
+      <button type="button" class="room-tool-btn game-tool-btn" onclick="openGameDrawer()" title="Game">🎮</button>
     </div>
 
-    <!-- DRAWER HADIAH (GIFT) -->
-    <div id="gift-drawer" class="inapp-sheet-backdrop hidden" onclick="if(event.target===this) closeAllSheets()">
+    <!-- MODAL POP-UP OFF: SIMPAN / KELUAR -->
+    <div id="room-exit-modal" class="inapp-modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+      <div class="room-exit-box">
+        <button type="button" class="exit-choice-btn keep-btn" onclick="keepRoomBackground()">Simpan (Tetap di Room)</button>
+        <button type="button" class="exit-choice-btn quit-btn" onclick="leaveVoiceRoom()">Keluar dari Ruangan</button>
+      </div>
+    </div>
+
+    <!-- MODAL SHARE ROOM -->
+    <div id="room-share-modal" class="inapp-sheet-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
       <div class="dark-bottom-sheet">
         <div class="sheet-top-row">
-          <h4>🎁 Kirim Hadiah</h4>
-          <span id="gift-coin-balance" class="coin-pill-mini">🪙 400.000</span>
+          <h4>🔗 Bagikan Ruangan</h4>
+          <button type="button" class="close-mini-btn" onclick="document.getElementById('room-share-modal').classList.add('hidden')">✕</button>
         </div>
-        <div class="gift-items-grid">
-          <button type="button" class="gift-item-card" onclick="sendRoomGift('🌹 Mawar Neon', 100)">
-            <span class="gift-emoji">🌹</span>
-            <span class="gift-name">Mawar Neon</span>
-            <span class="gift-price">🪙 100</span>
-          </button>
-          <button type="button" class="gift-item-card" onclick="sendRoomGift('👑 Mahkota Emas', 5000)">
-            <span class="gift-emoji">👑</span>
-            <span class="gift-name">Mahkota Emas</span>
-            <span class="gift-price">🪙 5.000</span>
-          </button>
-          <button type="button" class="gift-item-card" onclick="sendRoomGift('🏎️ Supercar Sport', 25000)">
-            <span class="gift-emoji">🏎️</span>
-            <span class="gift-name">Supercar</span>
-            <span class="gift-price">🪙 25.000</span>
-          </button>
-          <button type="button" class="gift-item-card" onclick="sendRoomGift('🐉 Naga Kerajaan', 100000)">
-            <span class="gift-emoji">🐉</span>
-            <span class="gift-name">Naga Kerajaan</span>
-            <span class="gift-price">🪙 100.000</span>
-          </button>
+        <div class="share-grid">
+          <button type="button" class="share-opt" onclick="shareRoomLink('copy')">📋<span>Salin Link</span></button>
+          <button type="button" class="share-opt" onclick="shareRoomLink('wa')">🟢<span>WhatsApp</span></button>
+          <button type="button" class="share-opt" onclick="shareRoomLink('fb')">🔵<span>Facebook</span></button>
+          <button type="button" class="share-opt" onclick="shareRoomLink('wastatus')">🟢<span>WA Status</span></button>
+          <button type="button" class="share-opt" onclick="shareRoomLink('fbstatus')">🔵<span>FB Status</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL PENGATURAN RUANGAN -->
+    <div id="room-settings-modal" class="inapp-sheet-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+      <div class="dark-bottom-sheet">
+        <div class="sheet-top-row">
+          <h4>⚙️ Pengaturan Ruangan</h4>
+          <button type="button" class="close-mini-btn" onclick="document.getElementById('room-settings-modal').classList.add('hidden')">✕</button>
+        </div>
+        <div class="form-group">
+          <label>Edit Foto Profil Room</label>
+          <input type="file" id="setting-room-photo" accept="image/*" class="file-input-dark" />
+        </div>
+        <div class="form-group">
+          <label>Nama Ruangan</label>
+          <input type="text" id="setting-room-name" maxlength="28" />
+        </div>
+        <div class="form-group">
+          <label>Jumlah Kursi Mic</label>
+          <div class="seg-btn-row">
+            <button type="button" class="seg-btn active" onclick="setRoomSeatCount(8)">8 Mic</button>
+            <button type="button" class="seg-btn" onclick="setRoomSeatCount(12)">12 Mic</button>
+            <button type="button" class="seg-btn" onclick="setRoomSeatCount(20)">20 Mic</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Mode Mic</label>
+          <div class="seg-btn-row">
+            <button type="button" class="seg-btn active" onclick="setRoomMicMode('free')">Bebas</button>
+            <button type="button" class="seg-btn" onclick="setRoomMicMode('admin')">Admin</button>
+            <button type="button" class="seg-btn" onclick="setRoomMicMode('invite')">Undangan</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Admin Ruangan (Cari ID)</label>
+          <div class="search-id-row">
+            <input type="text" id="setting-admin-id" placeholder="Masukkan ID User..." />
+            <button type="button" class="search-mag-btn" onclick="addRoomAdminById()">🔍</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>🎵 Musik Perangkat</label>
+          <input type="file" id="setting-room-music" accept="audio/*" class="file-input-dark" />
+        </div>
+        <button type="button" class="primary-btn" onclick="saveRoomSettings()">Simpan Pengaturan</button>
+      </div>
+    </div>
+
+    <!-- MODAL MENU KURSI PEMILIK ROOM -->
+    <div id="seat-action-modal" class="inapp-sheet-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+      <div class="dark-bottom-sheet">
+        <div class="sheet-top-row">
+          <h4 id="seat-action-title">Kursi No. 1</h4>
+          <button type="button" class="close-mini-btn" onclick="document.getElementById('seat-action-modal').classList.add('hidden')">✕</button>
+        </div>
+        <div class="seat-action-grid">
+          <button type="button" class="seat-act-btn" onclick="ownerSeatAction('lock')">🔒 Lock</button>
+          <button type="button" class="seat-act-btn" onclick="ownerSeatAction('mute')">🔇 Mute</button>
+          <button type="button" class="seat-act-btn" onclick="ownerSeatAction('block')">⛔ Tutup/Block</button>
+          <button type="button" class="seat-act-btn" onclick="ownerSeatAction('invite')">📩 Undang</button>
+          <button type="button" class="seat-act-btn" onclick="ownerSeatAction('sit')">🎙️ Naik Sendiri</button>
+          <button type="button" id="btn-seat-kick-mic" class="seat-act-btn danger-act hidden" onclick="ownerSeatAction('kick')">⬇️ Turunkan Mic</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL KARTU PROFIL USER LAIN -->
+    <div id="user-profile-popup" class="inapp-modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+      <div class="user-card-popup">
+        <div class="uc-top-bar">
+          <button type="button" class="uc-icon-btn" onclick="tagUserInChat()" title="Tag">@</button>
+          <div class="uc-right-icons">
+            <button type="button" class="uc-icon-btn warn-btn" onclick="toggleWarnMenu()" title="Moderasi">⚠️</button>
+            <button type="button" class="uc-icon-btn" onclick="toggleMoreMenu()" title="Lainnya">⋮</button>
+          </div>
+        </div>
+        <div id="uc-warn-menu" class="uc-dropdown hidden">
+          <button type="button" onclick="moderateRoomUser('kick')">Kick dari Room</button>
+          <button type="button" class="danger-txt" onclick="moderateRoomUser('ban')">Banned (Room Ini)</button>
+        </div>
+        <div id="uc-more-menu" class="uc-dropdown hidden">
+          <button type="button" onclick="moreUserAction('report')">Report</button>
+          <button type="button" onclick="moreUserAction('unfriend')">Unfriend</button>
+          <button type="button" onclick="moreUserAction('unfollow')">Unfollow</button>
+        </div>
+        <div class="uc-center">
+          <img id="uc-avatar" src="assets/logo-pantalk.jpg" alt="User" class="uc-avatar" />
+          <h3 id="uc-name">User</h3>
+          <p id="uc-id">ID: 100001</p>
+          <div class="mini-badge-strip">
+            <span id="uc-svip-badge" class="lv-badge svip hidden">SVIP</span>
+            <span class="lv-badge vip">VIP</span>
+            <span class="lv-badge wealth">👑 LV.1</span>
+            <span class="lv-badge charm">💖 LV.1</span>
+            <span class="lv-badge game">🎮 LV.1</span>
+          </div>
+          <div class="medal-row">🏅 🎖️ 💎</div>
+        </div>
+        <div class="uc-bottom-actions">
+          <button type="button" class="uc-btn" onclick="moreUserAction('addfriend')">+ Teman</button>
+          <button type="button" class="uc-btn" onclick="moreUserAction('follow')">Follow</button>
+          <button type="button" class="uc-btn gift-uc-btn" onclick="document.getElementById('user-profile-popup').classList.add('hidden'); openGiftDrawer();">🎁 Gift</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DRAWER KOTAK SEGI EMPAT: AMPAO & TOGGLE EFEK -->
+    <div id="extra-box-drawer" class="inapp-sheet-backdrop hidden" onclick="if(event.target===this) closeAllSheets()">
+      <div class="dark-bottom-sheet">
+        <div class="sheet-top-row">
+          <h4>⊞ Ampao & Efek Animasi</h4>
+          <button type="button" class="close-mini-btn" onclick="closeAllSheets()">✕</button>
+        </div>
+        <button type="button" class="ampao-entry-btn" onclick="openAmpaoModal()">🧧 Kirim Ampao (Biasa / Global)</button>
+        <div class="effects-toggle-list">
+          <label><input type="checkbox" checked /> Efek Animasi Gift</label>
+          <label><input type="checkbox" checked /> Efek Ampao</label>
+          <label><input type="checkbox" checked /> Kemenangan Game</label>
+          <label><input type="checkbox" checked /> Animasi Roket</label>
+          <label><input type="checkbox" checked /> Kendaraan Masuk</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL AMPAO BIASA & GLOBAL -->
+    <div id="ampao-modal" class="inapp-modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+      <div class="dark-modal-card">
+        <div class="seg-btn-row" style="margin-bottom:12px;">
+          <button type="button" id="ampao-tab-normal" class="seg-btn active" onclick="switchAmpaoType('normal')">Ampao Biasa</button>
+          <button type="button" id="ampao-tab-global" class="seg-btn" onclick="switchAmpaoType('global')">Ampao Global</button>
+        </div>
+        <div class="form-group">
+          <label>Jumlah Koin</label>
+          <div id="ampao-amount-grid" class="chip-grid"></div>
+        </div>
+        <div class="form-group" id="ampao-split-group">
+          <label>Dibagi Untuk (Orang)</label>
+          <div id="ampao-split-grid" class="chip-grid"></div>
+        </div>
+        <div class="form-group">
+          <label>Timer Buka</label>
+          <div class="seg-btn-row">
+            <button type="button" class="seg-btn active" onclick="selectAmpaoTimer('Langsung', this)">Langsung</button>
+            <button type="button" class="seg-btn" onclick="selectAmpaoTimer('1 Menit', this)">1 Menit</button>
+            <button type="button" class="seg-btn" onclick="selectAmpaoTimer('5 Menit', this)">5 Menit</button>
+          </div>
+        </div>
+        <button type="button" class="primary-btn" onclick="sendAmpaoNow()">🧧 Kirim Ampao</button>
+      </div>
+    </div>
+
+    <!-- DRAWER GIFT (6 Horizontal x 2 Baris + Combo Dinamis) -->
+    <div id="gift-drawer" class="inapp-sheet-backdrop hidden" onclick="if(event.target===this) closeAllSheets()">
+      <div class="dark-bottom-sheet">
+        <div class="gift-tabs-scroll">
+          <button type="button" class="gift-cat-tab active" onclick="switchGiftCategory('gift', this)">Gift</button>
+          <button type="button" class="gift-cat-tab" onclick="switchGiftCategory('lucky', this)">Lucky Gift</button>
+          <button type="button" class="gift-cat-tab" onclick="switchGiftCategory('cp', this)">CP</button>
+          <button type="button" class="gift-cat-tab" onclick="switchGiftCategory('exclusive', this)">Exclusive</button>
+          <button type="button" class="gift-cat-tab" onclick="switchGiftCategory('country', this)">Negara</button>
+          <button type="button" class="gift-cat-tab" onclick="switchGiftCategory('custom', this)">Custom</button>
+          <button type="button" class="gift-cat-tab" onclick="switchGiftCategory('badge', this)">🎒 Badge</button>
+        </div>
+        <div id="gift-grid-6x2" class="gift-grid-6col"></div>
+        <div class="gift-bottom-bar">
+          <span id="gift-coin-balance" class="coin-pill-mini">🪙 400.000 +</span>
+          <div class="combo-wrap">
+            <button type="button" id="btn-combo-select" class="combo-btn" onclick="toggleComboMenu()">x1 ▾</button>
+            <div id="combo-dropdown" class="combo-dropdown hidden"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -375,14 +655,10 @@
         </div>
         <div class="gift-items-grid">
           <button type="button" class="gift-item-card" onclick="launchMiniGame('Lucky Fruits', 'https://youjizz-tech.github.io/')">
-            <span class="gift-emoji">🍉</span>
-            <span class="gift-name">Lucky Fruits</span>
-            <span class="gift-price">Mainkan</span>
+            <span class="gift-emoji">🍉</span><span class="gift-name">Lucky Fruits</span>
           </button>
           <button type="button" class="gift-item-card" onclick="launchMiniGame('Fortune Tiger', 'https://youjizz-tech.github.io/')">
-            <span class="gift-emoji">🐯</span>
-            <span class="gift-name">Fortune Tiger</span>
-            <span class="gift-price">Mainkan</span>
+            <span class="gift-emoji">🐯</span><span class="gift-name">Fortune Tiger</span>
           </button>
         </div>
       </div>
@@ -400,8 +676,7 @@
     </div>
   </section>
 
-  <script src="app-core.js?v=6"></script>
-  <script src="room-voice-game.js?v=4"></script>
+  <script src="app-core.js?v=7"></script>
+  <script src="room-voice-game.js?v=7"></script>
 </body>
 </html>
-  
