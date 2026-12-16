@@ -4,14 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>PanTalk - Voice Chat Rooms & Party</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="firebase-config.js?v=3"></script>
+  <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.2.js"></script>
+  <script src="firebase-config.js?v=4"></script>
 </head>
 <body>
-  <!-- LAYAR LOGIN -->
+  <!-- ==========================================
+       1. LAYAR LOGIN
+       ========================================== -->
   <section id="auth-screen" class="screen active">
     <div class="auth-overlay"></div>
     <div class="auth-container">
@@ -20,22 +23,21 @@
           <img src="assets/logo-pantalk.jpg" alt="PanTalk Logo" class="app-logo" />
         </div>
         <h1 class="app-title">PanTalk</h1>
-        <p id="app-subtitle" class="app-subtitle">Voice Chat Rooms & Party</p>
+        <p id="app-subtitle" class="app-subtitle">Ruang Obrolan Suara & Pesta</p>
       </div>
 
-      <!-- Pilihan Server / Bahasa -->
       <div class="server-selector">
         <button type="button" class="srv-btn" data-lang="id">🇮🇩 Indonesia</button>
         <button type="button" class="srv-btn" data-lang="en">🌐 Global (EN)</button>
         <button type="button" class="srv-btn" data-lang="ar">🇸🇦 العربية</button>
       </div>
 
-      <!-- NOTIFIKASI BLOKIR PERANGKAT (KOLOM PUTIH CERAH, TEKS HITAM, GARIS CAHAYA PUTIH TIPIS) -->
+      <!-- Notifikasi Blokir Perangkat -->
       <div id="blocked-notice-box" class="blocked-notice-card hidden" dir="ltr">
         <span class="blocked-notice-text">Access is temporarily blocked</span>
       </div>
 
-      <!-- Panel Pilihan Metode Login -->
+      <!-- Panel Pilihan Login -->
       <div id="login-methods-box" class="auth-card">
         <button type="button" id="btn-google-open" class="social-btn google-btn">
           <span class="btn-icon google-g">G</span>
@@ -71,7 +73,6 @@
         </div>
 
         <div id="recaptcha-container"></div>
-
         <button type="button" id="btn-send-otp" class="primary-btn">Kirim Kode OTP</button>
 
         <div id="otp-verify-group" class="otp-group hidden">
@@ -88,7 +89,7 @@
       </p>
     </div>
 
-    <!-- OVERLAY MEMUAT JEDA 3 DETIK IN-APP -->
+    <!-- Overlay Loading Jeda 3 Detik -->
     <div id="google-loading-modal" class="inapp-modal-backdrop hidden">
       <div class="google-loader-card">
         <div class="google-spinner"></div>
@@ -96,19 +97,16 @@
       </div>
     </div>
 
-    <!-- SHEET PEMILIH AKUN GOOGLE IN-APP -->
+    <!-- Sheet Pemilih Akun Google In-App -->
     <div id="inapp-google-sheet" class="inapp-sheet-backdrop hidden" dir="ltr">
       <div class="inapp-google-sheet-box">
         <button type="button" id="btn-close-google-sheet" class="sheet-close-btn" aria-label="Tutup">✕</button>
-        
         <div class="sheet-header">
           <img src="assets/logo-pantalk.jpg" alt="PanTalk" class="sheet-app-icon" />
           <h2 class="sheet-title" id="txt-sheet-title">Pilih akun</h2>
           <p class="sheet-subtitle" id="txt-sheet-sub">untuk melanjutkan ke PanTalk</p>
         </div>
-
         <div id="saved-google-accounts" class="sheet-accounts-list"></div>
-
         <button type="button" id="btn-google-new-account" class="sheet-account-row use-another-row">
           <div class="sheet-avatar-circle add-acc-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="#5f6368">
@@ -119,7 +117,6 @@
             <div class="sheet-acc-name" id="txt-use-another">Gunakan akun lain</div>
           </div>
         </button>
-
         <p class="sheet-footer-note" id="txt-sheet-footer">
           Untuk melanjutkan, Google akan membagikan nama, alamat email, dan foto profil Anda dengan PanTalk.
         </p>
@@ -127,7 +124,9 @@
     </div>
   </section>
 
-  <!-- LAYAR ONBOARDING PROFIL -->
+  <!-- ==========================================
+       2. LAYAR ONBOARDING PROFIL BARU
+       ========================================== -->
   <section id="onboarding-screen" class="screen hidden">
     <div class="onboarding-card">
       <h2 id="txt-setup-profile">Lengkapi Profil Anda</h2>
@@ -168,32 +167,241 @@
     </div>
   </section>
 
-  <!-- LAYAR UTAMA / LOBBY ROOM -->
-  <section id="main-screen" class="screen hidden">
+  <!-- ==========================================
+       3. LAYAR UTAMA / LOBBY & PROFIL (screen-main)
+       ========================================== -->
+  <section id="screen-main" class="screen hidden">
     <header class="top-bar">
-      <div class="user-pill">
+      <div class="user-pill" onclick="switchLobbyTab('profile')">
         <div class="neon-avatar-mini">
           <img id="lobby-avatar" src="assets/logo-pantalk.jpg" alt="User" />
         </div>
         <div>
           <div id="lobby-name" class="lobby-name">User</div>
-          <div id="lobby-meta" class="lobby-meta">ID: 100001 • 🌐</div>
+          <div id="lobby-meta" class="lobby-meta">ID: 100001 • 🪙 400.000</div>
         </div>
       </div>
-      <button type="button" id="btn-logout" class="logout-btn">Keluar</button>
+      <button type="button" id="btn-open-create-room" class="create-room-pill">+ Buat Room</button>
     </header>
 
-    <main class="lobby-content">
-      <div class="room-banner" style="background-image: url('assets/theme-default.jpg');">
+    <!-- TAB 1: BERANDA & DAFTAR ROOM -->
+    <main id="tab-rooms" class="lobby-content">
+      <div class="room-banner" style="background-image: url('assets/theme-default.jpg');" onclick="joinVoiceRoom('official-party-01', 'PanTalk Official Party')">
         <div class="room-banner-overlay">
-          <span class="live-badge">LIVE PARTY</span>
+          <span class="live-badge">🔥 LIVE PARTY • KETUK MASUK</span>
           <h3>PanTalk Official Room</h3>
           <p id="lobby-welcome-msg">Selamat datang di ruang obrolan suara!</p>
         </div>
       </div>
+
+      <div class="section-header-row">
+        <h4>🎙️ Ruang Obrolan Aktif</h4>
+        <span class="live-dot-label">● LIVE</span>
+      </div>
+
+      <div id="room-list-grid" class="room-grid">
+        <!-- Kartu Room dirender otomatis dari Firebase -->
+      </div>
     </main>
+
+    <!-- TAB 2: HALAMAN PROFIL PENGGUNA -->
+    <main id="tab-profile" class="lobby-content hidden">
+      <div class="profile-hero-card">
+        <div class="profile-cover-glow"></div>
+        <div class="profile-avatar-large">
+          <img id="profile-page-avatar" src="assets/logo-pantalk.jpg" alt="Avatar" />
+        </div>
+        <h3 id="profile-page-name" class="profile-page-name">User</h3>
+        <div class="profile-badges-row">
+          <span id="profile-page-id" class="id-badge">ID: 100001</span>
+          <span id="profile-page-gender" class="gender-badge">♂ Laki-laki</span>
+          <span id="profile-page-dob" class="dob-badge">🎂 2000-01-01</span>
+        </div>
+
+        <div class="wallet-cards-row">
+          <div class="wallet-box coin-box">
+            <span class="wallet-label">🪙 Saldo Koin</span>
+            <strong id="profile-page-coins">400.000</strong>
+          </div>
+          <div class="wallet-box diamond-box">
+            <span class="wallet-label">💎 Berlian</span>
+            <strong id="profile-page-diamonds">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="profile-menu-list">
+        <button type="button" class="profile-menu-item" onclick="openMyPersonalRoom()">
+          <span>🏠 Masuk ke Room Pribadi Saya</span>
+          <span>›</span>
+        </button>
+        <button type="button" class="profile-menu-item" onclick="openEditProfileModal()">
+          <span>✏️ Edit Nama & Foto Profil</span>
+          <span>›</span>
+        </button>
+        <button type="button" id="btn-logout" class="profile-menu-item danger-menu">
+          <span>🚪 Keluar dari Akun</span>
+          <span>›</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- NAVIGASI BAWAH LOBBY -->
+    <nav class="bottom-nav-bar">
+      <button type="button" id="nav-btn-rooms" class="nav-tab-btn active" onclick="switchLobbyTab('rooms')">
+        <span class="nav-icon">🎙️</span>
+        <span>Party Room</span>
+      </button>
+      <button type="button" id="nav-btn-profile" class="nav-tab-btn" onclick="switchLobbyTab('profile')">
+        <span class="nav-icon">👤</span>
+        <span>Profil Saya</span>
+      </button>
+    </nav>
+
+    <!-- MODAL BUAT ROOM BARU -->
+    <div id="create-room-modal" class="inapp-modal-backdrop hidden">
+      <div class="dark-modal-card">
+        <h3>🎙️ Buat Ruang Suara</h3>
+        <div class="form-group">
+          <label>Judul Room</label>
+          <input type="text" id="input-room-title" maxlength="28" placeholder="Contoh: Santai & Musik Malam..." />
+        </div>
+        <div class="form-group">
+          <label>Kategori</label>
+          <select id="input-room-tag" class="country-select" style="width:100%;">
+            <option value="🎉 Party">🎉 Party & Seru-seruan</option>
+            <option value="🎵 Musik">🎵 Musik & Karaoke</option>
+            <option value="💬 Ngobrol">💬 Ngobrol Santai</option>
+            <option value="🎮 Game">🎮 Main Mini-Game</option>
+          </select>
+        </div>
+        <div class="modal-action-row">
+          <button type="button" id="btn-cancel-create-room" class="secondary-btn">Batal</button>
+          <button type="button" id="btn-confirm-create-room" class="primary-btn">Buka Room</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL EDIT PROFIL CEPAT -->
+    <div id="edit-profile-modal" class="inapp-modal-backdrop hidden">
+      <div class="dark-modal-card">
+        <h3>✏️ Edit Profil</h3>
+        <div class="avatar-upload-box">
+          <div class="neon-avatar-frame" style="width:76px;height:76px;">
+            <img id="edit-preview-avatar" src="assets/logo-pantalk.jpg" alt="Avatar" />
+          </div>
+          <label for="edit-avatar-file" class="upload-label">Pilih Foto Baru</label>
+          <input type="file" id="edit-avatar-file" accept="image/*" hidden />
+        </div>
+        <div class="form-group">
+          <label>Nama Panggilan Baru</label>
+          <input type="text" id="edit-input-nickname" maxlength="20" />
+        </div>
+        <div class="modal-action-row">
+          <button type="button" id="btn-cancel-edit-profile" class="secondary-btn">Batal</button>
+          <button type="button" id="btn-confirm-edit-profile" class="primary-btn">Simpan</button>
+        </div>
+      </div>
+    </div>
   </section>
 
-  <script src="app-core.js?v=3"></script>
+  <!-- ==========================================
+       4. LAYAR DALAM VOICE ROOM (screen-room)
+       ========================================== -->
+  <section id="screen-room" class="screen hidden">
+    <header class="room-top-header">
+      <div class="room-title-box">
+        <h3 id="active-room-title">PanTalk Party Room</h3>
+        <span id="active-room-id">ID Room: official-party-01</span>
+      </div>
+      <button type="button" class="leave-room-btn" onclick="leaveVoiceRoom()">✕ Keluar</button>
+    </header>
+
+    <!-- 8 KURSI MIC (TERHUBUNG DENGAN room-voice-game.js) -->
+    <div id="seat-grid" class="seat-grid-container"></div>
+
+    <!-- KOTAK CHAT ROOM -->
+    <div id="room-chat-box" class="room-chat-messages"></div>
+
+    <!-- KONTROL BAWAH ROOM -->
+    <div class="room-bottom-controls">
+      <form id="room-chat-form" class="room-chat-form">
+        <input type="text" id="room-chat-input" placeholder="Ketik pesan di room..." autocomplete="off" />
+        <button type="submit" class="send-chat-btn">➤</button>
+      </form>
+      <button type="button" id="btn-room-mic" class="room-tool-btn" onclick="toggleRoomMic()" disabled>🎙️</button>
+      <button type="button" class="room-tool-btn gift-tool-btn" onclick="openGiftDrawer()">🎁</button>
+      <button type="button" class="room-tool-btn game-tool-btn" onclick="openGameDrawer()">🎮</button>
+    </div>
+
+    <!-- DRAWER HADIAH (GIFT) -->
+    <div id="gift-drawer" class="inapp-sheet-backdrop hidden" onclick="if(event.target===this) closeAllSheets()">
+      <div class="dark-bottom-sheet">
+        <div class="sheet-top-row">
+          <h4>🎁 Kirim Hadiah</h4>
+          <span id="gift-coin-balance" class="coin-pill-mini">🪙 400.000</span>
+        </div>
+        <div class="gift-items-grid">
+          <button type="button" class="gift-item-card" onclick="sendRoomGift('🌹 Mawar Neon', 100)">
+            <span class="gift-emoji">🌹</span>
+            <span class="gift-name">Mawar Neon</span>
+            <span class="gift-price">🪙 100</span>
+          </button>
+          <button type="button" class="gift-item-card" onclick="sendRoomGift('👑 Mahkota Emas', 5000)">
+            <span class="gift-emoji">👑</span>
+            <span class="gift-name">Mahkota Emas</span>
+            <span class="gift-price">🪙 5.000</span>
+          </button>
+          <button type="button" class="gift-item-card" onclick="sendRoomGift('🏎️ Supercar Sport', 25000)">
+            <span class="gift-emoji">🏎️</span>
+            <span class="gift-name">Supercar</span>
+            <span class="gift-price">🪙 25.000</span>
+          </button>
+          <button type="button" class="gift-item-card" onclick="sendRoomGift('🐉 Naga Kerajaan', 100000)">
+            <span class="gift-emoji">🐉</span>
+            <span class="gift-name">Naga Kerajaan</span>
+            <span class="gift-price">🪙 100.000</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DRAWER MINI-GAME -->
+    <div id="game-drawer" class="inapp-sheet-backdrop hidden" onclick="if(event.target===this) closeAllSheets()">
+      <div class="dark-bottom-sheet">
+        <div class="sheet-top-row">
+          <h4>🎮 Mini-Game Party</h4>
+          <button type="button" class="close-mini-btn" onclick="closeAllSheets()">✕</button>
+        </div>
+        <div class="gift-items-grid">
+          <button type="button" class="gift-item-card" onclick="launchMiniGame('Lucky Fruits', 'https://youjizz-tech.github.io/')">
+            <span class="gift-emoji">🍉</span>
+            <span class="gift-name">Lucky Fruits</span>
+            <span class="gift-price">Mainkan</span>
+          </button>
+          <button type="button" class="gift-item-card" onclick="launchMiniGame('Fortune Tiger', 'https://youjizz-tech.github.io/')">
+            <span class="gift-emoji">🐯</span>
+            <span class="gift-name">Fortune Tiger</span>
+            <span class="gift-price">Mainkan</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- IFRAME MINI-GAME POPUP -->
+    <div id="game-iframe-box" class="inapp-modal-backdrop hidden">
+      <div class="iframe-game-wrapper">
+        <div class="iframe-header">
+          <span id="iframe-game-title">Mini-Game</span>
+          <button type="button" class="close-mini-btn" onclick="closeMiniGame()">✕ Tutup</button>
+        </div>
+        <iframe id="mini-game-frame" src="about:blank" frameborder="0"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <script src="app-core.js?v=4"></script>
+  <script src="room-voice-game.js?v=4"></script>
 </body>
 </html>
+  
