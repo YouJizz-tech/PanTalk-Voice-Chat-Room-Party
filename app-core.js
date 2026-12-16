@@ -699,15 +699,6 @@ function triggerGoogleSignIn(loginHintEmail = null) {
     });
 }
 
-
-  fbAuth.signInWithPopup(provider)
-    .then((res) => saveGoogleAccountHistory(res.user))
-    .catch((err) => {
-      if (err.code === "auth/popup-blocked") fbAuth.signInWithRedirect(provider);
-      else if (err.code !== "auth/popup-closed-by-user") alert("Google Login Error: " + err.message);
-    });
-}
-
 function applyLanguage(lang) {
   currentLang = I18N[lang] ? lang : "en";
   const t = I18N[currentLang];
