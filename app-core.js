@@ -684,10 +684,21 @@ function triggerGoogleSignIn(loginHintEmail = null) {
   if (loginHintEmail) params.login_hint = loginHintEmail;
   provider.setCustomParameters(params);
 
-  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-    fbAuth.signInWithRedirect(provider);
-    return;
-  }
+  fbAuth.signInWithPopup(provider)
+    .then((res) => {
+      if (res && res.user) {
+        saveGoogleAccountHistory(res.user);
+      }
+    })
+    .catch((err) => {
+      if (err.code === "auth/popup-blocked") {
+        fbAuth.signInWithRedirect(provider);
+      } else if (err.code !== "auth/popup-closed-by-user" && err.code !== "auth/cancelled-popup-request") {
+        alert("Login Google gagal (" + err.code + "): " + err.message);
+      }
+    });
+}
+
 
   fbAuth.signInWithPopup(provider)
     .then((res) => saveGoogleAccountHistory(res.user))
@@ -728,16 +739,19 @@ function applyLanguage(lang) {
   renderDobWheels();
 }
 
-async function detectRegionByIP() {
-  try {
-    const res = await fetch("https://ipapi.co/json/");
-    const data = await res.json();
-    const cc = (data.country_code || "").toUpperCase();
-    const arabCountries = ["SA", "AE", "EG", "KW", "QA", "BH", "OM", "JO", "IQ", "LB", "MA", "DZ", "TN"];
-    if (cc === "ID") { applyLanguage("id"); document.getElementById("country-code").value = "+62"; }
-    else if (arabCountries.includes(cc)) { applyLanguage("ar"); document.getElementById("country-code").value = "+966"; }
-    else { applyLanguage("en"); if (cc === "HK") document.getElementById("country-code").value = "+852"; }
-  } catch (e) { applyLanguage("id"); }
+function detectRegionByIP() {
+  const browserLang = (navigator.language || "id").toLowerCase();
+  if (browserLang.startsWith("ar")) {
+    applyLanguage("ar");
+    const cc = document.getElementById("country-code");
+    if (cc) cc.value = "+966";
+  } else if (browserLang.startsWith("en")) {
+    applyLanguage("en");
+  } else {
+    applyLanguage("id");
+    const cc = document.getElementById("country-code");
+    if (cc) cc.value = "+62";
+  }
 }
 
 function getDaysInMonth(year, monthIndex) {
