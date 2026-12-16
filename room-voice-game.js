@@ -3,63 +3,69 @@ const AGORA_TOKEN = null;
 
 let rtcClient = null;
 let localAudioTrack = null;
+let isAgoraJoined = false;
 let currentRoomId = null;
+let currentRoomOwnerUid = null;
+let currentSeatCount = 8;
 let currentSeatIndex = -1;
+let selectedSeatIndex = -1;
+let selectedTargetUser = null;
 let isMicMuted = false;
+let isSpeakerMuted = false;
 let roomSeatsListener = null;
 let roomChatListener = null;
 
-// 1. Inisialisasi Agora RTC Client (Mode Live Audio)
+// GIFT & COMBO CONFIG
+const COMBO_NORMAL = [1, 5, 10, 15, 20];
+const COMBO_LUCKY = [1, 7, 17, 66, 77, 599, 777, 1250, 2000];
+let currentGiftCategory = "gift";
+let currentComboVal = 1;
+
+// AMPAO CONFIG
+let currentAmpaoType = "normal";
+let selectedAmpaoAmount = 50000;
+let selectedAmpaoSplit = 5;
+let selectedAmpaoTimer = "Langsung";
+
 function initAgoraClient() {
   if (!rtcClient && window.AgoraRTC) {
     rtcClient = AgoraRTC.createClient({ mode: "live", codec: "vp8" });
     rtcClient.setClientRole("audience");
-
     rtcClient.on("user-published", async (user, mediaType) => {
       await rtcClient.subscribe(user, mediaType);
-      if (mediaType === "audio") {
-        user.audioTrack.play();
-      }
+      if (mediaType === "audio" && !isSpeakerMuted) user.audioTrack.play();
     });
   }
 }
 
-// 2. Masuk ke dalam Voice Room (Membuka screen-room)
-window.joinVoiceRoom = async function(roomId, roomTitle) {
+window.joinVoiceRoom = async function(roomId, roomTitle, roomPhoto, ownerUid, ownerId) {
   const user = firebase.auth().currentUser;
   if (!user) return alert("Silakan login terlebih dahulu!");
 
   currentRoomId = roomId;
+  currentRoomOwnerUid = ownerUid || user.uid;
   currentSeatIndex = -1;
   isMicMuted = false;
+  isAgoraJoined = false;
 
-  const titleEl = document.getElementById("active-room-title");
-  const idEl = document.getElementById("active-room-id");
-  if (titleEl) titleEl.innerText = roomTitle || "PanTalk Party Room";
-  if (idEl) idEl.innerText = "ID Room: " + roomId;
+  document.getElementById("active-room-title").innerText = roomTitle || "PanTalk Party Room";
+  document.getElementById("active-room-id").innerText = "ID: " + (ownerId || roomId);
+  if (roomPhoto) document.getElementById("active-room-photo").src = roomPhoto;
+  document.getElementById("btn-follow-room")?.classList.remove("hidden");
 
-  // Pindah layar dari Beranda (screen-main) ke Ruang Suara (screen-room)
-  const mainScreen = document.getElementById("screen-main");
-  const roomScreen = document.getElementById("screen-room");
-  if (mainScreen) {
-    mainScreen.classList.add("hidden");
-    mainScreen.classList.remove("active");
-  }
-  if (roomScreen) {
-    roomScreen.classList.remove("hidden");
-    roomScreen.classList.add("active");
-  }
+  document.getElementById("screen-main")?.classList.add("hidden");
+  document.getElementById("screen-room")?.classList.remove("hidden");
+  document.getElementById("btn-room-mic")?.classList.add("hidden");
 
-  updateRoomMicButton(false, false);
   initAgoraClient();
-
   try {
     if (rtcClient) {
       await rtcClient.setClientRole("audience");
       await rtcClient.join(AGORA_APP_ID, roomId, AGORA_TOKEN, user.uid);
+      isAgoraJoined = true;
     }
   } catch (err) {
-    console.warn("Agora RTC Info:", err.message);
+    console.warn("Agora join info:", err.message);
   }
 
   listenToRoomSeats(roomId);
@@ -67,252 +73,263 @@ window.joinVoiceRoom = async function(roomId, roomTitle) {
   sendSystemRoomChat(roomId, "bergabung ke dalam ruang suara.");
 };
 
-// 3. Keluar dari Voice Room & Kembali ke Beranda
-window.leaveVoiceRoom = async function() {
-  if (currentRoomId && currentSeatIndex !== -1) {
-    await leaveMicSeat();
-  }
-
-  if (rtcClient) {
-    try {
-      await rtcClient.leave();
-    } catch (e) {}
-  }
-
-  if (roomSeatsListener && currentRoomId) {
-    firebase.database().ref(`rooms/${currentRoomId}/seats`).off("value", roomSeatsListener);
-  }
-  if (roomChatListener && currentRoomId) {
-    firebase.database().ref(`rooms/${currentRoomId}/messages`).off("value", roomChatListener);
-  }
-
-  currentRoomId = null;
-
-  const mainScreen = document.getElementById("screen-main");
-  const roomScreen = document.getElementById("screen-room");
-  if (roomScreen) {
-    roomScreen.classList.add("hidden");
-    roomScreen.classList.remove("active");
-  }
-  if (mainScreen) {
-    mainScreen.classList.remove("hidden");
-    mainScreen.classList.add("active");
-  }
+window.keepRoomBackground = function() {
+  document.getElementById("room-exit-modal")?.classList.add("hidden");
+  document.getElementById("screen-room")?.classList.add("hidden");
+  document.getElementById("screen-main")?.classList.remove("hidden");
 };
 
-// 4. Pantau & Render 8 Kursi Mic (seat-grid)
+window.leaveVoiceRoom = async function() {
+  document.getElementById("room-exit-modal")?.classList.add("hidden");
+  if (currentRoomId && currentSeatIndex !== -1) await leaveMicSeat();
+  if (rtcClient && isAgoraJoined) { try { await rtcClient.leave(); } catch (e) {} }
+  isAgoraJoined = false;
+  if (roomSeatsListener && currentRoomId) firebase.database().ref(`rooms/${currentRoomId}/seats`).off("value", roomSeatsListener);
+  if (roomChatListener && currentRoomId) firebase.database().ref(`rooms/${currentRoomId}/messages`).off("value", roomChatListener);
+  currentRoomId = null;
+  document.getElementById("screen-room")?.classList.add("hidden");
+  document.getElementById("screen-main")?.classList.remove("hidden");
+};
+
+window.followCurrentRoom = function() {
+  document.getElementById("btn-follow-room")?.classList.add("hidden");
+};
+
 function listenToRoomSeats(roomId) {
-  const seatsRef = firebase.database().ref(`rooms/${roomId}/seats`);
-  roomSeatsListener = seatsRef.on("value", (snapshot) => {
-    const seatsData = snapshot.val() || {};
-    renderMicSeats(seatsData);
-  });
+  const ref = firebase.database().ref(`rooms/${roomId}/seats`);
+  roomSeatsListener = ref.on("value", (snap) => renderMicSeats(snap.val() || {}));
 }
 
 function renderMicSeats(seatsData) {
   const grid = document.getElementById("seat-grid");
   if (!grid) return;
+  grid.className = "seat-grid-container seats-" + currentSeatCount;
   grid.innerHTML = "";
+  const user = firebase.auth().currentUser;
+  const isOwner = user && user.uid === currentRoomOwnerUid;
 
-  const currentUser = firebase.auth().currentUser;
-
-  for (let i = 0; i < 8; i++) {
-    const occupant = seatsData[i];
+  for (let i = 0; i < currentSeatCount; i++) {
+    const occ = seatsData[i];
     const seatEl = document.createElement("div");
-    seatEl.className = "mic-seat" + (occupant ? " occupied" : "");
+    seatEl.className = "mic-seat" + (occ ? " occupied" : "");
 
-    if (occupant) {
-      seatEl.innerHTML = `
-        <div class="seat-avatar" style="position:relative;">
-          <span>${occupant.name ? occupant.name.charAt(0).toUpperCase() : "U"}</span>
-          ${occupant.muted ? '<small style="position:absolute;bottom:-4px;right:-4px;">🔇</small>' : ''}
-        </div>
-        <div class="seat-name">${occupant.name || "User"}</div>
-      `;
+    if (occ) {
+      const houseTag = occ.uid === currentRoomOwnerUid ? "🏠 " : "";
+      seatEl.innerHTML = `<div class="seat-avatar"><span>${(occ.name || "U")[0].toUpperCase()}</span></div><div class="seat-name">${houseTag}${occ.name || "User"}</div>`;
       seatEl.onclick = () => {
-        if (currentUser && occupant.uid === currentUser.uid) {
-          if (confirm("Turun dari kursi mic?")) leaveMicSeat();
-        } else if (typeof openGiftDrawer === "function") {
-          openGiftDrawer();
+        if (isOwner && occ.uid !== user.uid) {
+          selectedSeatIndex = i;
+          selectedTargetUser = occ;
+          openSeatActionModal(i, true);
+        } else {
+          openUserProfilePopup(occ);
         }
       };
     } else {
-      seatEl.innerHTML = `
-        <div class="seat-avatar empty"><span>+</span></div>
-        <div class="seat-name">No. ${i + 1}</div>
-      `;
-      seatEl.onclick = () => takeMicSeat(i);
+      seatEl.innerHTML = `<div class="seat-avatar"><span>+</span></div><div class="seat-name">No. ${i + 1}</div>`;
+      seatEl.onclick = () => {
+        if (isOwner) {
+          selectedSeatIndex = i;
+          openSeatActionModal(i, false);
+        } else {
+          takeMicSeat(i);
+        }
+      };
     }
-
     grid.appendChild(seatEl);
   }
 }
 
-// 5. Naik ke Kursi Mic (Jadi Pembicara)
+function openSeatActionModal(idx, occupied) {
+  document.getElementById("seat-action-title").textContent = "Kursi No. " + (idx + 1);
+  document.getElementById("btn-seat-kick-mic").classList.toggle("hidden", !occupied);
+  document.getElementById("seat-action-modal").classList.remove("hidden");
+}
+
+window.ownerSeatAction = async function(act) {
+  document.getElementById("seat-action-modal")?.classList.add("hidden");
+  if (act === "sit") return takeMicSeat(selectedSeatIndex);
+  if (act === "kick") {
+    await firebase.database().ref(`rooms/${currentRoomId}/seats/${selectedSeatIndex}`).remove();
+    return;
+  }
+  alert("Aksi kursi: " + act.toUpperCase());
+};
+
 async function takeMicSeat(seatIndex) {
   const user = firebase.auth().currentUser;
   if (!user || !currentRoomId) return;
+  if (!isAgoraJoined) return alert("Sedang menyambungkan suara ke ruangan, coba 2 detik lagi...");
 
-  if (currentSeatIndex !== -1) {
-    await leaveMicSeat();
-  }
-
+  if (currentSeatIndex !== -1) await leaveMicSeat();
   try {
-    if (rtcClient) {
-      await rtcClient.setClientRole("host");
-      localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({
-        encoderConfig: "speech_low_latency"
-      });
-      await rtcClient.publish([localAudioTrack]);
-    }
-
-    const userSnap = await firebase.database().ref(`users/${user.uid}`).once("value");
-    const profile = userSnap.val() || {};
-    const displayName = profile.username || user.email.split("@")[0];
-
-    await firebase.database().ref(`rooms/${currentRoomId}/seats/${seatIndex}`).set({
-      uid: user.uid,
-      name: displayName,
-      muted: false,
-      joinedAt: Date.now()
-    });
-
+    await rtcClient.setClientRole("host");
+    localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: "speech_low_latency" });
+    await rtcClient.publish([localAudioTrack]);
+    const p = (await firebase.database().ref(`users/${user.uid}`).once("value")).val() || {};
+    const name = p.nickname || p.username || (user.email ? user.email.split("@")[0] : "User");
+    await firebase.database().ref(`rooms/${currentRoomId}/seats/${seatIndex}`).set({ uid: user.uid, name, muted: false, joinedAt: Date.now() });
     currentSeatIndex = seatIndex;
     isMicMuted = false;
-    updateRoomMicButton(true, false);
+    const micBtn = document.getElementById("btn-room-mic");
+    micBtn.classList.remove("hidden");
+    micBtn.innerText = "🎙️";
   } catch (err) {
-    alert("Gagal mengaktifkan mikrofon. Pastikan izin mic di browser diizinkan: " + err.message);
+    alert("Gagal mengaktifkan mikrofon: " + err.message);
   }
 }
 
-// 6. Turun dari Kursi Mic (Kembali Jadi Pendengar)
 async function leaveMicSeat() {
-  const user = firebase.auth().currentUser;
-  if (!user || !currentRoomId || currentSeatIndex === -1) return;
-
-  if (localAudioTrack) {
-    localAudioTrack.stop();
-    localAudioTrack.close();
-    localAudioTrack = null;
-  }
-
-  if (rtcClient) {
-    try {
-      await rtcClient.unpublish();
-      await rtcClient.setClientRole("audience");
-    } catch (e) {}
-  }
-
-  await firebase.database().ref(`rooms/${currentRoomId}/seats/${currentSeatIndex}`).remove();
+  if (localAudioTrack) { localAudioTrack.stop(); localAudioTrack.close(); localAudioTrack = null; }
+  if (rtcClient && isAgoraJoined) { try { await rtcClient.unpublish(); await rtcClient.setClientRole("audience"); } catch (e) {} }
+  if (currentRoomId && currentSeatIndex !== -1) await firebase.database().ref(`rooms/${currentRoomId}/seats/${currentSeatIndex}`).remove();
   currentSeatIndex = -1;
-  isMicMuted = false;
-  updateRoomMicButton(false, false);
+  document.getElementById("btn-room-mic")?.classList.add("hidden");
 }
 
-// 7. Tombol Mute / Unmute Mic Bawah (btn-room-mic)
 window.toggleRoomMic = async function() {
-  if (currentSeatIndex === -1 || !localAudioTrack || !currentRoomId) return;
+  if (!localAudioTrack || currentSeatIndex === -1) return;
   isMicMuted = !isMicMuted;
   await localAudioTrack.setEnabled(!isMicMuted);
-  await firebase.database().ref(`rooms/${currentRoomId}/seats/${currentSeatIndex}/muted`).set(isMicMuted);
-  updateRoomMicButton(true, isMicMuted);
+  document.getElementById("btn-room-mic").innerText = isMicMuted ? "🔇" : "🎙️";
 };
 
-function updateRoomMicButton(onSeat, muted) {
-  const btn = document.getElementById("btn-room-mic");
-  if (!btn) return;
-  btn.disabled = !onSeat;
-  btn.innerText = !onSeat ? "🎙️" : (muted ? "🔇" : "🎙️");
-}
+window.toggleRoomSpeaker = function() {
+  isSpeakerMuted = !isSpeakerMuted;
+  document.getElementById("btn-room-speaker").innerText = isSpeakerMuted ? "🔇" : "🔊";
+};
 
-// 8. Chat Teks di dalam Voice Room (room-chat-box & room-chat-form)
+// POPUP PROFIL USER LAIN
+window.openUserProfilePopup = function(u) {
+  selectedTargetUser = u;
+  document.getElementById("uc-name").textContent = u.name || "User";
+  document.getElementById("uc-id").textContent = "ID: " + (u.pantalkId || "100001");
+  document.getElementById("uc-warn-menu").classList.add("hidden");
+  document.getElementById("uc-more-menu").classList.add("hidden");
+  document.getElementById("user-profile-popup").classList.remove("hidden");
+};
+window.tagUserInChat = function() {
+  const input = document.getElementById("room-chat-input");
+  if (input && selectedTargetUser) input.value = `@${selectedTargetUser.name} ` + input.value;
+  document.getElementById("user-profile-popup").classList.add("hidden");
+};
+window.toggleWarnMenu = () => document.getElementById("uc-warn-menu").classList.toggle("hidden");
+window.toggleMoreMenu = () => document.getElementById("uc-more-menu").classList.toggle("hidden");
+window.moderateRoomUser = (act) => { alert(act === "ban" ? "User di-banned dari room ini." : "User di-kick."); document.getElementById("user-profile-popup").classList.add("hidden"); };
+window.moreUserAction = (act) => { alert("Berhasil: " + act); document.getElementById("user-profile-popup").classList.add("hidden"); };
+
+// HEADER MODALS
+window.openRoomExitModal = () => document.getElementById("room-exit-modal").classList.remove("hidden");
+window.openRoomShareModal = () => document.getElementById("room-share-modal").classList.remove("hidden");
+window.openRoomSettingsModal = () => document.getElementById("room-settings-modal").classList.remove("hidden");
+window.shareRoomLink = (t) => {
+  const url = window.location.href;
+  if (t === "copy") navigator.clipboard?.writeText(url);
+  alert("Tautan ruangan disiapkan untuk: " + t.toUpperCase());
+  document.getElementById("room-share-modal").classList.add("hidden");
+};
+window.setRoomSeatCount = (n) => { currentSeatCount = n; renderMicSeats({}); };
+window.setRoomMicMode = (m) => alert("Mode Mic diubah ke: " + m.toUpperCase());
+window.addRoomAdminById = () => alert("Admin ditambahkan untuk ID: " + document.getElementById("setting-admin-id").value);
+window.saveRoomSettings = () => {
+  const newName = document.getElementById("setting-room-name").value.trim();
+  if (newName) document.getElementById("active-room-title").innerText = newName;
+  document.getElementById("room-settings-modal").classList.add("hidden");
+};
+
+// CHAT ROOM
 document.addEventListener("DOMContentLoaded", () => {
-  const chatForm = document.getElementById("room-chat-form");
-  if (chatForm) {
-    chatForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const input = document.getElementById("room-chat-input");
-      const user = firebase.auth().currentUser;
-      if (!input || !input.value.trim() || !user || !currentRoomId) return;
-
-      const text = input.value.trim();
-      input.value = "";
-
-      const userSnap = await firebase.database().ref(`users/${user.uid}`).once("value");
-      const profile = userSnap.val() || {};
-      const senderName = profile.username || user.email.split("@")[0];
-
-      await firebase.database().ref(`rooms/${currentRoomId}/messages`).push({
-        sender: senderName,
-        text: text,
-        timestamp: Date.now()
-      });
-    });
-  }
+  document.getElementById("room-chat-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("room-chat-input");
+    const user = firebase.auth().currentUser;
+    if (!input.value.trim() || !user || !currentRoomId) return;
+    const text = input.value.trim(); input.value = "";
+    const p = (await firebase.database().ref(`users/${user.uid}`).once("value")).val() || {};
+    await firebase.database().ref(`rooms/${currentRoomId}/messages`).push({ sender: p.nickname || "User", text, timestamp: Date.now() });
+  });
 });
-
 function listenToRoomChat(roomId) {
-  const chatBox = document.getElementById("room-chat-box");
-  const chatRef = firebase.database().ref(`rooms/${roomId}/messages`).limitToLast(40);
-  roomChatListener = chatRef.on("value", (snapshot) => {
-    if (!chatBox) return;
-    chatBox.innerHTML = "";
-    snapshot.forEach((child) => {
-      const msg = child.val();
+  const box = document.getElementById("room-chat-box");
+  roomChatListener = firebase.database().ref(`rooms/${roomId}/messages`).limitToLast(40).on("value", (snap) => {
+    if (!box) return; box.innerHTML = "";
+    snap.forEach(c => {
+      const m = c.val();
       const div = document.createElement("div");
-      div.className = "chat-msg" + (msg.isGift ? " gift-msg" : "");
-      div.style.cssText = msg.isGift
-        ? "background:rgba(245,158,11,0.2);border:1px solid #f59e0b;padding:6px 10px;border-radius:8px;margin-bottom:6px;color:#fde68a;"
-        : "margin-bottom:6px;font-size:13px;";
-      div.innerHTML = `<b>${msg.sender}:</b> <span>${msg.text}</span>`;
-      chatBox.appendChild(div);
+      div.style.cssText = m.isGift ? "background:rgba(245,158,11,0.18);border:1px solid #f59e0b;padding:5px 9px;border-radius:8px;margin-bottom:5px;color:#fde68a;font-size:12px;" : "margin-bottom:5px;font-size:12.5px;";
+      div.innerHTML = `<b>${m.sender}:</b> ${m.text}`;
+      box.appendChild(div);
     });
-    chatBox.scrollTop = chatBox.scrollHeight;
+    box.scrollTop = box.scrollHeight;
   });
 }
-
-async function sendSystemRoomChat(roomId, actionText) {
+async function sendSystemRoomChat(roomId, text) {
   const user = firebase.auth().currentUser;
   if (!user) return;
-  const senderName = user.email.split("@")[0];
-  await firebase.database().ref(`rooms/${roomId}/messages`).push({
-    sender: "Sistem",
-    text: `${senderName} ${actionText}`,
-    timestamp: Date.now()
-  });
+  await firebase.database().ref(`rooms/${roomId}/messages`).push({ sender: "Sistem", text: `${user.displayName || "User"} ${text}`, timestamp: Date.now() });
 }
 
-// 9. Kontrol Drawer & Iframe Mini-Game
-window.openGameDrawer = function() {
+// GIFT 6x2 & COMBO DINAMIS
+window.openGiftDrawer = function() {
   if (typeof closeAllSheets === "function") closeAllSheets();
-  const drawer = document.getElementById("game-drawer");
-  if (drawer) drawer.classList.remove("hidden");
+  renderGiftGrid6x2();
+  renderComboDropdown();
+  document.getElementById("gift-drawer")?.classList.remove("hidden");
+};
+window.switchGiftCategory = function(cat, btn) {
+  currentGiftCategory = cat;
+  currentComboVal = 1;
+  document.getElementById("btn-combo-select").textContent = "x1 ▾";
+  document.querySelectorAll(".gift-cat-tab").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  renderGiftGrid6x2();
+  renderComboDropdown();
+};
+function renderGiftGrid6x2() {
+  const grid = document.getElementById("gift-grid-6x2");
+  if (!grid) return;
+  const emojis = ["🌹","💖","💎","👑","🏎️","🐉","🎀","🦋","🔥","🚀","🎂","🏆"];
+  const prices = [100,200,500,1000,2500,5000,10000,15000,20000,50000,75000,100000];
+  grid.innerHTML = emojis.map((em, i) => `<button type="button" class="gift-cell" onclick="sendComboGift('${em}', ${prices[i]})"><span class="ge">${em}</span><span class="gp">${prices[i]}</span></button>`).join("");
+}
+function renderComboDropdown() {
+  const list = currentGiftCategory === "lucky" ? COMBO_LUCKY : COMBO_NORMAL;
+  const dd = document.getElementById("combo-dropdown");
+  dd.innerHTML = list.map(v => `<button type="button" onclick="selectCombo(${v})">x${v}</button>`).join("");
+}
+window.toggleComboMenu = () => document.getElementById("combo-dropdown").classList.toggle("hidden");
+window.selectCombo = (v) => { currentComboVal = v; document.getElementById("btn-combo-select").textContent = `x${v} ▾`; document.getElementById("combo-dropdown").classList.add("hidden"); };
+window.sendComboGift = async function(emoji, unitPrice) {
+  const total = unitPrice * currentComboVal;
+  if (!currentRoomId) return;
+  await firebase.database().ref(`rooms/${currentRoomId}/messages`).push({ sender: "Gift", text: `mengirim ${emoji} x${currentComboVal} (🪙 ${total.toLocaleString("id-ID")})`, isGift: true, timestamp: Date.now() });
+  closeAllSheets();
 };
 
-window.launchMiniGame = function(title, url) {
-  if (typeof closeAllSheets === "function") closeAllSheets();
-  const box = document.getElementById("game-iframe-box");
-  const titleEl = document.getElementById("iframe-game-title");
-  const iframe = document.getElementById("mini-game-frame");
-
-  if (titleEl) titleEl.innerText = title;
-  if (iframe) iframe.src = url;
-  if (box) box.classList.remove("hidden");
-};
-
-window.closeMiniGame = function() {
-  const box = document.getElementById("game-iframe-box");
-  const iframe = document.getElementById("mini-game-frame");
-  if (box) box.classList.add("hidden");
-  if (iframe) iframe.src = "about:blank";
-};
-
-// 10. Pengaman Otomatis: Putus Koneksi Saat Tab Browser Ditutup
-window.addEventListener("beforeunload", () => {
-  if (currentRoomId && currentSeatIndex !== -1) {
-    firebase.database().ref(`rooms/${currentRoomId}/seats/${currentSeatIndex}`).remove();
+// EXTRA BOX, AMPAO & GAME
+window.openRoomExtraBox = () => { closeAllSheets(); document.getElementById("extra-box-drawer").classList.remove("hidden"); };
+window.openRoomInboxNotice = () => alert("Pesan & Notifikasi DM dibuka.");
+window.openAmpaoModal = () => { closeAllSheets(); switchAmpaoType("normal"); document.getElementById("ampao-modal").classList.remove("hidden"); };
+window.switchAmpaoType = function(type) {
+  currentAmpaoType = type;
+  document.getElementById("ampao-tab-normal").classList.toggle("active", type === "normal");
+  document.getElementById("ampao-tab-global").classList.toggle("active", type === "global");
+  const amounts = type === "global" ? [5000000,10000000,20000000,50000000,70000000,100000000] : [50000,100000,500000,1000000,2000000];
+  document.getElementById("ampao-amount-grid").innerHTML = amounts.map((a,i)=>`<button type="button" class="chip-btn ${i===0?'active':''}" onclick="selectedAmpaoAmount=${a}">${(a/1000).toLocaleString("id-ID")}K</button>`).join("");
+  const splitGrp = document.getElementById("ampao-split-group");
+  splitGrp.classList.toggle("hidden", type === "global");
+  if (type === "normal") {
+    document.getElementById("ampao-split-grid").innerHTML = [5,10,20,30,40,50,60].map((s,i)=>`<button type="button" class="chip-btn ${i===0?'active':''}" onclick="selectedAmpaoSplit=${s}">${s}</button>`).join("");
+  } else {
+    selectedAmpaoSplit = 60;
   }
-  if (rtcClient) {
-    rtcClient.leave();
-  }
-});
+};
+window.selectAmpaoTimer = (t, btn) => { selectedAmpaoTimer = t; btn.parentElement.querySelectorAll(".seg-btn").forEach(b=>b.classList.remove("active")); btn.classList.add("active"); };
+window.sendAmpaoNow = async () => {
+  await firebase.database().ref(`rooms/${currentRoomId}/messages`).push({ sender: "Ampao", text: `🧧 Ampao ${currentAmpaoType.toUpperCase()} 🪙 ${selectedAmpaoAmount.toLocaleString("id-ID")} dibagi ${selectedAmpaoSplit} (${selectedAmpaoTimer})!`, isGift: true, timestamp: Date.now() });
+  document.getElementById("ampao-modal").classList.add("hidden");
+};
+
+window.openGameDrawer = () => { closeAllSheets(); document.getElementById("game-drawer").classList.remove("hidden"); };
+window.launchMiniGame = (t, u) => { closeAllSheets(); document.getElementById("iframe-game-title").innerText = t; document.getElementById("mini-game-frame").src = u; document.getElementById("game-iframe-box").classList.remove("hidden"); };
+window.closeMiniGame = () => { document.getElementById("game-iframe-box").classList.add("hidden"); document.getElementById("mini-game-frame").src = "about:blank"; };
