@@ -343,3 +343,114 @@ window.sendAmpaoNow = async () => {
 window.openGameDrawer = () => { closeAllSheets(); document.getElementById("game-drawer").classList.remove("hidden"); };
 window.launchMiniGame = (t, u) => { closeAllSheets(); document.getElementById("iframe-game-title").innerText = t; document.getElementById("mini-game-frame").src = u; document.getElementById("game-iframe-box").classList.remove("hidden"); };
 window.closeMiniGame = () => { document.getElementById("game-iframe-box").classList.add("hidden"); document.getElementById("mini-game-frame").src = "about:blank"; };
+
+/* =========================================
+   FIX v9: FUNGSI DUDUK DI KURSI MIC (SEAT GRID)
+   ========================================= */
+(function () {
+  let _activeSeatIndex = 0;
+
+  // Pastikan fungsi renderSeatGrid lokal tersedia jika belum ada
+  window.renderLocalSeatGrid = function (totalSeats = 8) {
+    const grid = document.getElementById('seat-grid');
+    if (!grid) return;
+
+    grid.className = `seat-grid-container seats-${totalSeats}`;
+    grid.innerHTML = '';
+
+    for (let i = 1; i <= totalSeats; i++) {
+      const seat = document.createElement('button');
+      seat.type = 'button';
+      seat.className = 'mic-seat-slot';
+      seat.dataset.seat = i;
+      seat.innerHTML = `
+        <div class="seat-circle-wrap" id="seat-avatar-${i}">
+          <span class="seat-mic-icon">🎙️</span>
+        </div>
+        <span class="seat-label" id="seat-label-${i}">No. ${i}</span>
+      `;
+      seat.addEventListener('click', () => window.handleSeatClick(i));
+      grid.appendChild(seat);
+    }
+  };
+
+  // Saat kursi mic diklik
+  window.handleSeatClick = function (seatNum) {
+    _activeSeatIndex = seatNum;
+    const titleEl = document.getElementById('seat-action-title');
+    if (titleEl) titleEl.textContent = `Kursi No. ${seatNum}`;
+
+    // Jika mode bebas / user ingin langsung duduk
+    const modal = document.getElementById('seat-action-modal');
+    if (modal) {
+      modal.classList.remove('hidden');
+    } else {
+      window.sitOnMicSeat(seatNum);
+    }
+  };
+
+  // Dudukkan user ke kursi pilihan & tampilkan tombol Mic
+  window.sitOnMicSeat = function (seatNum) {
+    const avatarWrap = document.getElementById(`seat-avatar-${seatNum}`);
+    const labelEl = document.getElementById(`seat-label-${seatNum}`);
+    if (!avatarWrap || !labelEl) return;
+
+    // Ambil data profil yang sedang login dari DOM
+    const userName =
+      document.getElementById('profile-page-name')?.textContent?.trim() || 'User';
+    const userAvatar =
+      document.getElementById('profile-page-avatar')?.getAttribute('src') ||
+      'assets/logo-pantalk.jpg';
+
+    // Kosongkan kursi lama jika user pindah kursi
+    document.querySelectorAll('.mic-seat-slot.is-me').forEach((el) => {
+      const oldIdx = el.dataset.seat;
+      const oldWrap = document.getElementById(`seat-avatar-${oldIdx}`);
+      const oldLabel = document.getElementById(`seat-label-${oldIdx}`);
+      if (oldWrap) oldWrap.innerHTML = `<span class="seat-mic-icon">🎙️</span>`;
+      if (oldLabel) oldLabel.textContent = `No. ${oldIdx}`;
+      el.classList.remove('is-me');
+    });
+
+    // Pasang foto & nama user di kursi yang dipilih
+    avatarWrap.innerHTML = `<img src="${userAvatar}" alt="${userName}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;border:2px solid #22c55e;" />`;
+    labelEl.textContent = userName;
+    avatarWrap.closest('.mic-seat-slot')?.classList.add('is-me');
+
+    // Munculkan tombol Mic di bilah kontrol bawah
+    document.getElementById('btn-room-mic')?.classList.remove('hidden');
+    document.getElementById('btn-seat-kick-mic')?.classList.remove('hidden');
+    document.getElementById('seat-action-modal')?.classList.add('hidden');
+  };
+
+  // Hubungkan tombol "Naik Sendiri" & "Turunkan Mic" di modal kursi
+  const _origOwnerSeatAction = window.ownerSeatAction;
+  window.ownerSeatAction = function (action) {
+    if (action === 'sit') {
+      window.sitOnMicSeat(_activeSeatIndex || 1);
+      return;
+    }
+    if (action === 'kick') {
+      const idx = _activeSeatIndex || 1;
+      const wrap = document.getElementById(`seat-avatar-${idx}`);
+      const lbl = document.getElementById(`seat-label-${idx}`);
+      if (wrap) wrap.innerHTML = `<span class="seat-mic-icon">🎙️</span>`;
+      if (lbl) lbl.textContent = `No. ${idx}`;
+      wrap?.closest('.mic-seat-slot')?.classList.remove('is-me');
+      document.getElementById('btn-room-mic')?.classList.add('hidden');
+      document.getElementById('seat-action-modal')?.classList.add('hidden');
+      return;
+    }
+    if (typeof _origOwnerSeatAction === 'function') {
+      _origOwnerSeatAction(action);
+    }
+  };
+
+  // Render awal otomatis jika #seat-grid masih kosong
+  document.addEventListener('DOMContentLoaded', () => {
+    const grid = document.getElementById('seat-grid');
+    if (grid && grid.children.length === 0) {
+      window.renderLocalSeatGrid(8);
+    }
+  });
+})();
