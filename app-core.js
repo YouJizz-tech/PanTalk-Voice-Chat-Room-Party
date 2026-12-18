@@ -642,6 +642,87 @@ window.switchDetailTab = function(tab) {
     ? logs.map(l => `<div class="detail-row-item"><span>${l.label}<br><small style="color:#94a3b8">${l.time}</small></span><strong>${tab === "expense" ? "🪙 -" : "💎 +"}${Number(l.amount).toLocaleString("id-ID")}</strong></div>`).join("")
     : `<div style="text-align:center;color:#94a3b8;padding:20px;font-size:12px;">Belum ada riwayat.</div>`;
 };
-
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPanTalkApp);
 else initPanTalkApp();
+
+/* =========================================
+   HANDLER v11: HEADER DINAMIS, MOMENT, MESSAGE, PROFIL, TOKO & CHECK-IN FAB
+   ========================================= */
+const _origSwitchLobbyTab = window.switchLobbyTab;
+window.switchLobbyTab = function(tabName) {
+  if (typeof _origSwitchLobbyTab === 'function') _origSwitchLobbyTab(tabName);
+
+  const gHome = document.getElementById('header-home-group');
+  const gMoment = document.getElementById('header-moment-group');
+  const gMsg = document.getElementById('header-message-group');
+  const topHeader = document.getElementById('lobby-top-header');
+  const fabCheckin = document.getElementById('btn-open-checkin');
+  const fabMoment = document.getElementById('btn-open-create-moment');
+
+  if (gHome) gHome.classList.toggle('hidden', tabName !== 'rooms');
+  if (gMoment) gMoment.classList.toggle('hidden', tabName !== 'moment');
+  if (gMsg) gMsg.classList.toggle('hidden', tabName !== 'message');
+  if (topHeader) topHeader.classList.toggle('hidden', tabName === 'profile');
+
+  if (fabCheckin) fabCheckin.classList.toggle('hidden', tabName !== 'rooms');
+  if (fabMoment) fabMoment.classList.toggle('hidden', tabName !== 'moment');
+};
+
+window.switchMomentTab = function(cat, btn) {
+  btn.parentElement.querySelectorAll('.top-tab-item').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+};
+
+window.switchMessageTab = function(tab, btn) {
+  btn.parentElement.querySelectorAll('.top-tab-item').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('msg-pane-message')?.classList.toggle('hidden', tab !== 'message');
+  document.getElementById('msg-pane-friends')?.classList.toggle('hidden', tab !== 'friends');
+};
+
+window.openSimplePageModal = function(title, body) {
+  const t = document.getElementById('simple-page-title');
+  const b = document.getElementById('simple-page-body');
+  if (t) t.textContent = title;
+  if (b) b.textContent = body;
+  document.getElementById('simple-page-modal')?.classList.remove('hidden');
+};
+
+window.openOfficialMessageView = function() {
+  window.openSimplePageModal('Pesan Official PanTalk', 'Selamat datang di PanTalk! Informasi resmi dan pembaruan penting akan ditampilkan di sini.');
+};
+
+window.openLevelModal = function() {
+  document.getElementById('level-modal')?.classList.remove('hidden');
+};
+
+window.openShopModal = function() {
+  document.getElementById('shop-modal')?.classList.remove('hidden');
+};
+
+window.submitNewMoment = function() {
+  const txtEl = document.getElementById('input-moment-text');
+  const text = (txtEl?.value || '').trim();
+  if (!text) return alert('Tulis teks terlebih dahulu.');
+  const feed = document.getElementById('moment-feed-list');
+  if (feed) {
+    const card = document.createElement('div');
+    card.className = 'glass-card-3d';
+    card.style.marginBottom = '10px';
+    card.style.padding = '14px';
+    card.innerHTML = `<strong style="color:#38bdf8;">Moment Saya</strong><p style="margin-top:6px;font-size:14px;">${text.replace(/</g,'&lt;')}</p>`;
+    feed.prepend(card);
+  }
+  if (txtEl) txtEl.value = '';
+  document.getElementById('create-moment-modal')?.classList.add('hidden');
+};
+
+// Sinkronisasi tanda centang hijau pada tombol Check-In melayang di Home
+setInterval(() => {
+  const btn = document.getElementById('btn-claim-checkin');
+  const badge = document.getElementById('fab-checkin-badge');
+  if (btn && badge) {
+    const claimed = /sudah/i.test(btn.textContent || '');
+    badge.classList.toggle('hidden', !claimed);
+  }
+}, 1000);
