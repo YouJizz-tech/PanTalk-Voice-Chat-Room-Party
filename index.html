@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>PanTalk - Voice Chat Rooms & Party</title>
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=10" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -151,85 +151,67 @@
   </section>
 
   <!-- ==========================================
-       3. LAYAR UTAMA / LOBBY (screen-main)
+       3. LAYAR UTAMA / LOBBY (BERSIH v10)
        ========================================== -->
   <section id="screen-main" class="screen hidden">
-    <!-- HEADER PROFIL + CHECK-IN + BUAT ROOM -->
-    <header class="top-bar">
-      <div class="user-pill" onclick="switchLobbyTab('profile')">
-        <div class="neon-avatar-mini">
-          <img id="lobby-avatar" src="assets/logo-pantalk.jpg" alt="User" />
-        </div>
-        <div>
-          <div id="lobby-name" class="lobby-name">User</div>
-          <div id="lobby-meta" class="lobby-meta">ID: 100001 • 🪙 400.000</div>
-        </div>
+    <!-- HEADER MINIMALIS: Ikuti | Populer | Terkini  ---  🎁 🔍 🏠+ -->
+    <header class="top-bar-clean">
+      <div class="top-nav-tabs">
+        <button type="button" class="top-tab-item" data-cat="follow">Ikuti</button>
+        <button type="button" class="top-tab-item active" data-cat="popular">Populer</button>
+        <button type="button" class="top-tab-item" data-cat="recent">Terkini</button>
       </div>
-      <div class="top-right-actions">
-        <button type="button" id="btn-open-checkin" class="checkin-icon-btn" title="Check-In Harian">🎁</button>
-        <button type="button" id="btn-open-create-room" class="create-room-pill">+ Room</button>
+      <div class="top-nav-actions">
+        <button type="button" id="btn-open-checkin" class="icon-circle-clean" title="Check-In Harian">🎁</button>
+        <button type="button" id="btn-toggle-search" class="icon-circle-clean" title="Cari Room">🔍</button>
+        <button type="button" id="btn-open-create-room" class="home-plus-btn" title="Buat Room">🏠+</button>
       </div>
     </header>
 
+    <!-- Kolom Pencarian (Muncul saat ikon 🔍 ditekan) -->
+    <div id="lobby-search-bar" class="lobby-search-bar hidden">
+      <input type="text" id="input-search-room" placeholder="Cari nama room atau ID..." />
+    </div>
+
     <!-- TAB 1: HOME / PARTY ROOM -->
     <main id="tab-rooms" class="lobby-content">
-      <!-- Bar Kategori Atas -->
-      <div class="category-tabs-bar">
-        <button type="button" class="cat-tab active" data-cat="popular">Popular</button>
-        <button type="button" class="cat-tab" data-cat="new">New</button>
-        <button type="button" class="cat-tab" data-cat="mine">Mine</button>
-        <button type="button" class="cat-tab" data-cat="related">Terkait</button>
-        <button type="button" class="cat-tab" data-cat="follow">Ikuti</button>
-      </div>
-
-      <!-- Banner Proporsional 320x125 -->
-      <div class="banner-wrap">
-        <div class="room-banner-compact" style="background-image: url('assets/theme-default.jpg');" onclick="joinVoiceRoom('official-party-01', 'PanTalk Official Party')">
-          <div class="room-banner-overlay">
-            <span class="live-badge">🔥 LIVE PARTY</span>
-            <h3>PanTalk Official Room</h3>
-            <p id="lobby-welcome-msg">Ruang obrolan suara resmi</p>
+      <!-- Bagian Khusus Tab POPULER: Banner + 3 Kartu Ranking -->
+      <div id="popular-only-header">
+        <div class="banner-wrap">
+          <div class="room-banner-compact" style="background-image: url('assets/theme-default.jpg');" onclick="window.joinVoiceRoom('official-party-01','PanTalk Official Party','assets/theme-default.jpg','system','100001')">
+            <div class="room-banner-overlay">
+              <span class="live-badge">🔥 LIVE PARTY</span>
+              <h3>PanTalk Official Room</h3>
+              <p id="lobby-welcome-msg">Ruang obrolan suara resmi</p>
+            </div>
           </div>
+        </div>
+
+        <!-- 3 Kartu Peringkat: Kontribusi | Pesona | Ruang -->
+        <div class="rank-mini-grid-v8">
+          <button type="button" class="rank-tile-card r-gold" onclick="openRankingModal('contribution')">
+            <span class="rank-tile-title">Kontribusi</span>
+            <div class="rank-tile-avatars"><span>🥇</span><span>🥈</span><span>🥉</span></div>
+          </button>
+          <button type="button" class="rank-tile-card r-purple" onclick="openRankingModal('charm')">
+            <span class="rank-tile-title">Pesona</span>
+            <div class="rank-tile-avatars"><span>🥇</span><span>🥈</span><span>🥉</span></div>
+          </button>
+          <button type="button" class="rank-tile-card r-cyan" onclick="openRankingModal('game')">
+            <span class="rank-tile-title">Ruang</span>
+            <div class="rank-tile-avatars"><span>🥇</span><span>🥈</span><span>🥉</span></div>
+          </button>
         </div>
       </div>
 
-      <!-- 3 Tabel Peringkat: Kontribusi | Pesona | Game -->
-      <div class="rank-mini-grid">
-        <button type="button" class="rank-card-btn" onclick="openRankingModal('contribution')">
-          <span class="rank-card-title">🏆 Kontribusi</span>
-          <div class="rank-mini-podium"><span>🥉</span><span class="p1">🥇</span><span>🥈</span></div>
-        </button>
-        <button type="button" class="rank-card-btn charm-rank" onclick="openRankingModal('charm')">
-          <span class="rank-card-title">💖 Pesona</span>
-          <div class="rank-mini-podium"><span>🥉</span><span class="p1">🥇</span><span>🥈</span></div>
-        </button>
-        <button type="button" class="rank-card-btn game-rank" onclick="openRankingModal('game')">
-          <span class="rank-card-title">🎮 Game</span>
-          <div class="rank-mini-podium"><span>🥉</span><span class="p1">🥇</span><span>🥈</span></div>
-        </button>
-      </div>
+      <!-- GRID ROOM 2 KOLOM (Berubah otomatis sesuai Ikuti / Populer / Terkini) -->
+      <div id="room-list-grid" class="room-grid-v8"></div>
 
-      <!-- Filter Region & Bendera -->
-      <div class="region-scroll-bar" id="region-filter-bar">
-        <button type="button" class="region-pill active" data-region="ALL">🌐 All</button>
-        <button type="button" class="region-pill" data-region="ID">🇮🇩 Indonesia</button>
-        <button type="button" class="region-pill" data-region="MY">🇲🇾 Malaysia</button>
-        <button type="button" class="region-pill" data-region="TW">🇹🇼 Taiwan</button>
-        <button type="button" class="region-pill" data-region="HK">🇭🇰 Hongkong</button>
-        <button type="button" class="region-pill" data-region="VN">🇻🇳 Vietnam</button>
-        <button type="button" class="region-pill" data-region="IN">🇮🇳 India</button>
-        <button type="button" class="region-pill" data-region="BD">🇧🇩 Bangladesh</button>
-        <button type="button" class="region-pill" data-region="PK">🇵🇰 Pakistan</button>
-        <button type="button" class="region-pill" data-region="AR">🇸🇦 Arab</button>
+      <!-- Label Bawah di Tab Populer -->
+      <div id="social-star-section" class="social-star-header">
+        <span>🔥 Bintang sosial paling cemerlang</span>
       </div>
-
-      <div class="section-header-row">
-        <h4 id="lobby-room-section-title">🎙️ Ruang Obrolan Aktif</h4>
-        <span class="live-dot-label">● LIVE</span>
-      </div>
-
-      <!-- Grid Room (6 Room: 3 Kiri, 3 Kanan & Scroll Vertikal) -->
-      <div id="room-list-grid" class="room-grid"></div>
+      <div id="room-list-grid-extra" class="room-grid-v8"></div>
     </main>
 
     <!-- TAB 2: MOMENT -->
@@ -253,7 +235,7 @@
       </div>
     </main>
 
-        <!-- TAB 4: PROFIL SAYA (Model Gambar 2 - Tanpa Tabel Bawah) -->
+    <!-- TAB 4: PROFIL SAYA (Model v9 - Tanpa Tabel Bawah) -->
     <main id="tab-profile" class="lobby-content hidden profile-v9-bg">
       <div class="profile-v9-top">
         <button type="button" class="profile-v9-edit-btn" onclick="openEditProfileModal()" title="Edit Profil">✎</button>
@@ -309,137 +291,6 @@
       <!-- Area Kosong Panjang di Bawah Tabel Tengah untuk Teks/Fitur Tambahan Nanti -->
       <div id="profile-empty-space" class="profile-v9-empty-space"></div>
     </main>
-    
-    <!-- NAVIGASI BAWAH: Home | Moment | Message | Profil -->
-    <nav class="bottom-nav-bar">
-  <!-- ==========================================
-       3. LAYAR UTAMA / LOBBY (screen-main v8)
-       ========================================== -->
-  <section id="screen-main" class="screen hidden">
-    <!-- HEADER MINIMALIS: Ikuti | Populer | Terkini  ---  🔍  🏠+ -->
-    <header class="top-bar-clean">
-      <div class="top-nav-tabs">
-        <button type="button" class="top-tab-item" data-cat="follow">Ikuti</button>
-        <button type="button" class="top-tab-item active" data-cat="popular">Populer</button>
-        <button type="button" class="top-tab-item" data-cat="recent">Terkini</button>
-      </div>
-      <div class="top-nav-actions">
-        <button type="button" id="btn-toggle-search" class="icon-circle-clean" title="Cari Room">🔍</button>
-        <button type="button" id="btn-open-create-room" class="home-plus-btn" title="Buat Room">🏠+</button>
-      </div>
-    </header>
-
-    <!-- Kolom Pencarian (Muncul saat ikon 🔍 ditekan) -->
-    <div id="lobby-search-bar" class="lobby-search-bar hidden">
-      <input type="text" id="input-search-room" placeholder="Cari nama room atau ID..." />
-    </div>
-
-    <!-- TAB 1: HOME / PARTY ROOM -->
-    <main id="tab-rooms" class="lobby-content">
-      <!-- Bagian Khusus Tab POPULER: Banner + 3 Kartu Ranking -->
-      <div id="popular-only-header">
-        <div class="banner-wrap">
-          <div class="room-banner-compact" style="background-image: url('assets/theme-default.jpg');" onclick="joinVoiceRoom('official-party-01', 'PanTalk Official Party')">
-            <div class="room-banner-overlay">
-              <span class="live-badge">🔥 LIVE PARTY</span>
-              <h3>PanTalk Official Room</h3>
-              <p id="lobby-welcome-msg">Ruang obrolan suara resmi</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3 Kartu Peringkat: Kontribusi | Pesona | Ruang -->
-        <div class="rank-mini-grid-v8">
-          <button type="button" class="rank-tile-card r-gold" onclick="openRankingModal('contribution')">
-            <span class="rank-tile-title">Kontribusi</span>
-            <div class="rank-tile-avatars"><span>●</span><span>●</span><span>●</span></div>
-          </button>
-          <button type="button" class="rank-tile-card r-purple" onclick="openRankingModal('charm')">
-            <span class="rank-tile-title">Pesona</span>
-            <div class="rank-tile-avatars"><span>●</span><span>●</span><span>●</span></div>
-          </button>
-          <button type="button" class="rank-tile-card r-cyan" onclick="openRankingModal('game')">
-            <span class="rank-tile-title">Ruang</span>
-            <div class="rank-tile-avatars"><span>●</span><span>●</span><span>●</span></div>
-          </button>
-        </div>
-      </div>
-
-      <!-- GRID ROOM 2 KOLOM (Berubah otomatis sesuai Ikuti / Populer / Terkini) -->
-      <div id="room-list-grid" class="room-grid-v8"></div>
-
-      <!-- Label Bawah di Tab Populer -->
-      <div id="social-star-section" class="social-star-header">
-        <span>🔥 Bintang sosial paling cemerlang</span>
-      </div>
-      <div id="room-list-grid-extra" class="room-grid-v8"></div>
-    </main>
-
-    <!-- TAB 2: MOMENT -->
-    <main id="tab-moment" class="lobby-content hidden">
-      <div class="glass-empty-card">
-        <h3>✨ Moment Komunitas</h3>
-        <p>Bagikan foto, status suara, dan momen seru bersama teman di PanTalk.</p>
-      </div>
-    </main>
-
-    <!-- TAB 3: MESSAGE / DM -->
-    <main id="tab-message" class="lobby-content hidden">
-      <div class="glass-empty-card">
-        <h3>💬 Pesan & Notifikasi</h3>
-        <div id="inbox-list" class="inbox-list">
-          <div class="inbox-item">
-            <strong>Sistem PanTalk</strong>
-            <span>Selamat datang! Kamu mendapatkan bonus 400.000 koin user baru.</span>
-          </div>
-        </div>
-      </div>
-    </main>
-
-    <!-- TAB 4: PROFIL SAYA -->
-    <main id="tab-profile" class="lobby-content hidden">
-      <div class="profile-hero-card">
-        <div class="profile-avatar-large">
-          <img id="profile-page-avatar" src="assets/logo-pantalk.jpg" alt="Avatar" />
-        </div>
-        <h3 id="profile-page-name" class="profile-page-name">User</h3>
-        <div class="profile-badges-row">
-          <span id="profile-page-id" class="id-badge">ID: 100001</span>
-          <span id="profile-page-gender" class="gender-badge">♂ Laki-laki</span>
-          <span id="profile-page-dob" class="dob-badge">🎂 2000-01-01</span>
-        </div>
-        <div class="mini-badge-strip">
-          <span class="lv-badge vip">VIP</span>
-          <span class="lv-badge wealth">👑 LV.1</span>
-          <span class="lv-badge charm">💖 LV.1</span>
-          <span class="lv-badge game">🎮 LV.1</span>
-        </div>
-        <div class="wallet-cards-row">
-          <div class="wallet-box coin-box">
-            <span class="wallet-label">🪙 Saldo Koin</span>
-            <strong id="profile-page-coins">400.000</strong>
-          </div>
-          <div class="wallet-box diamond-box">
-            <span class="wallet-label">💎 Berlian</span>
-            <strong id="profile-page-diamonds">0</strong>
-          </div>
-        </div>
-      </div>
-      <div class="profile-menu-list">
-        <button type="button" class="profile-menu-item" onclick="openMyPersonalRoom()">
-          <span>🏠 Masuk ke Room Pribadi Saya</span><span>›</span>
-        </button>
-        <button type="button" class="profile-menu-item" onclick="openEditProfileModal()">
-          <span>✏️ Edit Nama & Foto Profil</span><span>›</span>
-        </button>
-        <button type="button" id="btn-logout" class="profile-menu-item danger-menu">
-          <span>🚪 Keluar dari Akun</span><span>›</span>
-        </button>
-      </div>
-    </main>
-
-    <!-- TOMBOL MENGAMBANG CHECK-IN HARIAN -->
-    <button type="button" id="btn-open-checkin" class="floating-checkin-btn" title="Check-In Harian">🎁</button>
 
     <!-- NAVIGASI BAWAH: Home | Moment | Message | Profil -->
     <nav class="bottom-nav-bar">
@@ -493,7 +344,7 @@
       </div>
     </div>
 
-        <!-- MODAL CHECK-IN HARIAN (Model Gambar 1 - Hanya Logo Koin) -->
+    <!-- MODAL CHECK-IN HARIAN (Model Gambar 1 - Hanya Logo Koin) -->
     <div id="checkin-modal" class="inapp-modal-backdrop hidden">
       <div class="checkin-v9-card">
         <div class="checkin-v9-header">
@@ -573,7 +424,7 @@
         <div id="wallet-detail-content" class="wallet-detail-list"></div>
       </div>
     </div>
-    
+
     <!-- MODAL PERINGKAT -->
     <div id="ranking-modal" class="inapp-modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
       <div class="dark-modal-card ranking-modal-box">
@@ -612,11 +463,11 @@
       </div>
     </div>
   </section>
-                                
+
   <!-- ==========================================
        4. LAYAR DALAM VOICE ROOM (screen-room)
        ========================================== -->
-<section id="screen-room" class="screen hidden">
+  <section id="screen-room" class="screen hidden">
     <!-- HEADER ROOM ATAS -->
     <header class="room-top-header">
       <div class="room-header-left">
@@ -885,7 +736,7 @@
     </div>
   </section>
 
-  <script src="app-core.js?v=8"></script>
+  <script src="app-core.js?v=10"></script>
   <script src="room-voice-game.js?v=8"></script>
 </body>
 </html>
