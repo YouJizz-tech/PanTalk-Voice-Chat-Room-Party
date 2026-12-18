@@ -351,3 +351,226 @@ html, body {
 .iframe-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #0f172a; }
 .close-mini-btn { background: rgba(255,255,255,0.12); border: none; color: #fff; padding: 5px 10px; border-radius: 8px; cursor: pointer; }
 #mini-game-frame { width: 100%; flex: 1; }
+
+/* ========================================================
+   LAYOUT V8: Ikuti | Populer | Terkini (Sesuai Contoh)
+   ======================================================== */
+.top-bar-clean {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px 8px;
+  background: rgba(6, 13, 24, 0.92);
+  border-bottom: 1px solid rgba(0, 255, 136, 0.14);
+  backdrop-filter: blur(12px);
+  position: sticky;
+  top: 0;
+  z-index: 25;
+}
+.top-nav-tabs {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+.top-tab-item {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  padding-bottom: 4px;
+  position: relative;
+}
+.top-tab-item.active {
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 800;
+}
+.top-tab-item.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #00ff88, #00d4ff);
+}
+.top-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.icon-circle-clean {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(255,255,255,0.08);
+  font-size: 15px;
+  cursor: pointer;
+}
+.home-plus-btn {
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(0,255,136,0.4);
+  background: linear-gradient(135deg, rgba(0,255,136,0.22), rgba(0,212,255,0.22));
+  color: #00ff88;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lobby-search-bar {
+  padding: 8px 12px;
+  background: rgba(6,13,24,0.95);
+  border-bottom: 1px solid rgba(0,255,136,0.18);
+}
+.lobby-search-bar input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(0,255,136,0.28);
+  background: rgba(255,255,255,0.08);
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+}
+
+/* 3 Kartu Ranking V8 */
+.rank-mini-grid-v8 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.rank-tile-card {
+  border-radius: 14px;
+  padding: 10px 8px;
+  border: 1px solid rgba(255,255,255,0.14);
+  text-align: left;
+  cursor: pointer;
+  color: #fff;
+}
+.rank-tile-card.r-gold { background: linear-gradient(135deg, rgba(251,191,36,0.26), rgba(180,83,9,0.22)); border-color: rgba(251,191,36,0.45); }
+.rank-tile-card.r-purple { background: linear-gradient(135deg, rgba(192,132,252,0.26), rgba(107,33,168,0.22)); border-color: rgba(192,132,252,0.45); }
+.rank-tile-card.r-cyan { background: linear-gradient(135deg, rgba(56,189,248,0.26), rgba(3,105,161,0.22)); border-color: rgba(56,189,248,0.45); }
+.rank-tile-title { display: block; font-size: 12px; font-weight: 800; margin-bottom: 6px; }
+.rank-tile-avatars { display: flex; gap: -4px; font-size: 14px; opacity: 0.85; }
+
+/* Grid Room 2 Kolom Kotak Persegi V8 */
+.room-grid-v8 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.room-card-v8 {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+}
+.room-cover-v8 {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+  border: 1px solid rgba(0,255,136,0.22);
+}
+.room-cover-v8::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 45%);
+}
+.room-top-badge-v8 {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  background: linear-gradient(90deg, #7e22ce, #ec4899);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 10px;
+}
+.room-count-badge-v8 {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  background: rgba(0,0,0,0.62);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+.room-bottom-overlay-v8 {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.room-host-row-v8 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  padding: 0 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gender-dot-v8 {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 900;
+  color: #fff;
+}
+.gender-dot-v8.male { background: #38bdf8; }
+.gender-dot-v8.female { background: #f472b6; }
+
+.social-star-header {
+  margin: 14px 0 8px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.floating-checkin-btn {
+  position: fixed;
+  right: 14px;
+  bottom: 76px;
+  z-index: 28;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid #fbbf24;
+  background: linear-gradient(135deg, #10b981, #0ea5e9);
+  font-size: 22px;
+  box-shadow: 0 6px 18px rgba(0,255,136,0.35);
+  cursor: pointer;
+}
