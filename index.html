@@ -253,48 +253,63 @@
       </div>
     </main>
 
-    <!-- TAB 4: PROFIL SAYA -->
-    <main id="tab-profile" class="lobby-content hidden">
-      <div class="profile-hero-card">
-        <div class="profile-avatar-large">
-          <img id="profile-page-avatar" src="assets/logo-pantalk.jpg" alt="Avatar" />
-        </div>
-        <h3 id="profile-page-name" class="profile-page-name">User</h3>
-        <div class="profile-badges-row">
-          <span id="profile-page-id" class="id-badge">ID: 100001</span>
-          <span id="profile-page-gender" class="gender-badge">♂ Laki-laki</span>
-          <span id="profile-page-dob" class="dob-badge">🎂 2000-01-01</span>
-        </div>
-        <div class="mini-badge-strip">
-          <span class="lv-badge vip">VIP</span>
-          <span class="lv-badge wealth">👑 LV.1</span>
-          <span class="lv-badge charm">💖 LV.1</span>
-          <span class="lv-badge game">🎮 LV.1</span>
-        </div>
-        <div class="wallet-cards-row">
-          <div class="wallet-box coin-box">
-            <span class="wallet-label">🪙 Saldo Koin</span>
-            <strong id="profile-page-coins">400.000</strong>
+        <!-- TAB 4: PROFIL SAYA (Model Gambar 2 - Tanpa Tabel Bawah) -->
+    <main id="tab-profile" class="lobby-content hidden profile-v9-bg">
+      <div class="profile-v9-top">
+        <button type="button" class="profile-v9-edit-btn" onclick="openEditProfileModal()" title="Edit Profil">✎</button>
+        <div class="profile-v9-user-row">
+          <div class="profile-v9-avatar">
+            <img id="profile-page-avatar" src="assets/logo-pantalk.jpg" alt="Avatar" />
           </div>
-          <div class="wallet-box diamond-box">
-            <span class="wallet-label">💎 Berlian</span>
-            <strong id="profile-page-diamonds">0</strong>
+          <div class="profile-v9-user-meta">
+            <h3 id="profile-page-name" class="profile-v9-name">User</h3>
+            <span id="profile-page-id" class="profile-v9-id">ID: 100001</span>
           </div>
         </div>
+        <div class="profile-v9-stats">
+          <div><strong id="stat-visitors">0</strong><span>Pengunjung</span></div>
+          <div><strong id="stat-following">0</strong><span>Mengikuti</span></div>
+          <div><strong id="stat-followers">0</strong><span>Pengikut</span></div>
+        </div>
       </div>
-      <div class="profile-menu-list">
-        <button type="button" class="profile-menu-item" onclick="openMyPersonalRoom()">
-          <span>🏠 Masuk ke Room Pribadi Saya</span><span>›</span>
-        </button>
-        <button type="button" class="profile-menu-item" onclick="openEditProfileModal()">
-          <span>✏️ Edit Nama & Foto Profil</span><span>›</span>
-        </button>
-        <button type="button" id="btn-logout" class="profile-menu-item danger-menu">
-          <span>🚪 Keluar dari Akun</span><span>›</span>
-        </button>
-      </div>
-    </main>
 
+      <!-- Banner VIP -->
+      <div class="profile-v9-vip-banner" onclick="openWalletModal('koin')">
+        <div>
+          <div class="vip-v9-title">VIP</div>
+          <div class="vip-v9-sub">Dapatkan VIP, Manfaat Eksklusif</div>
+        </div>
+        <span class="vip-v9-crown">👑</span>
+      </div>
+
+      <!-- 2 Kartu Horizontal: SVIP & Tingkat -->
+      <div class="profile-v9-dual">
+        <div class="dual-v9-card svip-card" onclick="openWalletModal('koin')">
+          <div><strong>SVIP</strong><span>Detail selengkapnya...</span></div>
+          <span class="dual-v9-icon">💠</span>
+        </div>
+        <div class="dual-v9-card level-card" onclick="openWalletModal('diamond')">
+          <div><strong>Tingkat</strong><span>Tingkatkan sekarang...</span></div>
+          <span class="dual-v9-icon">🛡️</span>
+        </div>
+      </div>
+
+      <!-- Tabel Tengah 4x2 (Tanpa Tabel Bawah Sesuai Permintaan) -->
+      <div class="profile-v9-grid-card">
+        <button type="button" class="pv9-item" onclick="openWalletModal('koin')"><span class="pv9-ico">💰</span><span>Dompet</span></button>
+        <button type="button" class="pv9-item" onclick="alert('Toko segera hadir')"><span class="pv9-ico">🏪</span><span>Toko</span></button>
+        <button type="button" class="pv9-item" onclick="alert('Tas segera hadir')"><span class="pv9-ico">🎒</span><span>Tas</span></button>
+        <button type="button" class="pv9-item" onclick="openWalletModal('diamond')"><span class="pv9-ico">💎</span><span>Diamond</span></button>
+        <button type="button" class="pv9-item" onclick="openMyPersonalRoom()"><span class="pv9-ico">🏠</span><span>Room Saya</span></button>
+        <button type="button" class="pv9-item" onclick="alert('CP segera hadir')"><span class="pv9-ico">💕</span><span>CP</span></button>
+        <button type="button" class="pv9-item" onclick="openEditProfileModal()"><span class="pv9-ico">✏️</span><span>Edit Profil</span></button>
+        <button type="button" id="btn-logout" class="pv9-item"><span class="pv9-ico">🚪</span><span>Keluar</span></button>
+      </div>
+
+      <!-- Area Kosong Panjang di Bawah Tabel Tengah untuk Teks/Fitur Tambahan Nanti -->
+      <div id="profile-empty-space" class="profile-v9-empty-space"></div>
+    </main>
+    
     <!-- NAVIGASI BAWAH: Home | Moment | Message | Profil -->
     <nav class="bottom-nav-bar">
   <!-- ==========================================
@@ -478,24 +493,87 @@
       </div>
     </div>
 
-    <!-- MODAL CHECK-IN HARIAN -->
-    <div id="checkin-modal" class="inapp-modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
-      <div class="dark-modal-card">
-        <h3>🎁 Check-In Harian</h3>
-        <p class="modal-sub-text">Klaim bonus koin harianmu setiap hari!</p>
-        <div class="checkin-days-grid">
-          <div class="ci-day active">H1<br><span>+500</span></div>
-          <div class="ci-day">H2<br><span>+1K</span></div>
-          <div class="ci-day">H3<br><span>+2K</span></div>
-          <div class="ci-day">H4<br><span>+3K</span></div>
-          <div class="ci-day">H5<br><span>+5K</span></div>
-          <div class="ci-day">H6<br><span>+8K</span></div>
-          <div class="ci-day ci-big">H7<br><span>+15K</span></div>
+        <!-- MODAL CHECK-IN HARIAN (Model Gambar 1 - Hanya Logo Koin) -->
+    <div id="checkin-modal" class="inapp-modal-backdrop hidden">
+      <div class="checkin-v9-card">
+        <div class="checkin-v9-header">
+          <h3>Check-in minggu ini</h3>
+          <p id="checkin-streak-text">Sudah check-in 0 hari</p>
         </div>
-        <button type="button" id="btn-claim-checkin" class="primary-btn" style="margin-top:14px;">Klaim Sekarang</button>
+        <div id="checkin-days-grid" class="checkin-v9-grid"></div>
+        <button type="button" id="btn-claim-checkin" class="checkin-v9-btn">Check-in Sekarang</button>
+      </div>
+      <button type="button" class="checkin-v9-close-x" onclick="document.getElementById('checkin-modal').classList.add('hidden')">✕</button>
+    </div>
+
+    <!-- POPUP SUKSES KLAIM CHECK-IN (Dengan Tombol X) -->
+    <div id="checkin-success-popup" class="inapp-modal-backdrop hidden">
+      <div class="checkin-popup-card">
+        <button type="button" class="close-popup-x" onclick="document.getElementById('checkin-success-popup').classList.add('hidden')">✕</button>
+        <h4>Selamat Anda telah mengambil</h4>
+        <div class="checkin-popup-coin">🪙</div>
+        <strong id="checkin-popup-amount">0</strong>
       </div>
     </div>
 
+    <!-- MODAL DOMPET (KOIN | DIAMOND | DETAIL) -->
+    <div id="wallet-modal" class="inapp-modal-backdrop hidden">
+      <div class="wallet-v9-card">
+        <div class="wallet-v9-topbar">
+          <button type="button" class="wallet-v9-back" onclick="document.getElementById('wallet-modal').classList.add('hidden')">‹</button>
+          <h3>Dompet</h3>
+          <button type="button" class="wallet-v9-detail-btn" onclick="openWalletDetailModal()">Detail</button>
+        </div>
+
+        <div class="wallet-v9-tabs">
+          <button type="button" id="wtab-koin" class="active" onclick="switchWalletTab('koin')">Koin</button>
+          <button type="button" id="wtab-diamond" onclick="switchWalletTab('diamond')">Diamond</button>
+        </div>
+
+        <!-- Tab Saldo Koin -->
+        <div id="wallet-pane-koin" class="wallet-v9-pane">
+          <div class="wallet-balance-box gold-box">
+            <span class="wallet-big-icon">🪙</span>
+            <span class="wallet-sub-label">Saldo Koin</span>
+            <strong id="wallet-coin-balance">0</strong>
+          </div>
+          <button type="button" class="primary-btn" onclick="openWalletDetailModal('payment')">Isi Ulang Koin (Payment)</button>
+        </div>
+
+        <!-- Tab Diamond + Exchange (Potongan 45%) -->
+        <div id="wallet-pane-diamond" class="wallet-v9-pane hidden">
+          <div class="wallet-balance-box cyan-box">
+            <span class="wallet-big-icon">💎</span>
+            <span class="wallet-sub-label">Saldo Diamond</span>
+            <strong id="wallet-diamond-balance">0</strong>
+          </div>
+          <p class="wallet-rule-note">Gift murni/eksklusif/CP masuk 100% Diamond • Lucky Gift masuk 20% Diamond.<br/>Biaya Exchange ke Koin: potongan 45% (55% diterima menjadi Koin).</p>
+          <div class="exchange-box">
+            <input type="number" id="input-exchange-diamond" min="1" placeholder="Jumlah Diamond untuk ditukar" />
+            <div id="exchange-preview" class="exchange-preview">Diterima: 0 Koin</div>
+            <button type="button" class="primary-btn" onclick="executeDiamondExchange()">Exchange ke Koin</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DETAIL DOMPET (Payment | Pengeluaran | Pemasukan) -->
+    <div id="wallet-detail-modal" class="inapp-modal-backdrop hidden">
+      <div class="wallet-v9-card">
+        <div class="wallet-v9-topbar">
+          <button type="button" class="wallet-v9-back" onclick="document.getElementById('wallet-detail-modal').classList.add('hidden')">‹</button>
+          <h3>Detail Dompet</h3>
+          <span style="width:42px;"></span>
+        </div>
+        <div class="wallet-detail-tabs">
+          <button type="button" id="dtab-payment" class="active" onclick="switchDetailTab('payment')">Payment</button>
+          <button type="button" id="dtab-expense" onclick="switchDetailTab('expense')">Pengeluaran</button>
+          <button type="button" id="dtab-income" onclick="switchDetailTab('income')">Pemasukan</button>
+        </div>
+        <div id="wallet-detail-content" class="wallet-detail-list"></div>
+      </div>
+    </div>
+    
     <!-- MODAL PERINGKAT -->
     <div id="ranking-modal" class="inapp-modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
       <div class="dark-modal-card ranking-modal-box">
