@@ -4,7 +4,7 @@ const fbDb = typeof db !== "undefined" ? db : firebase.database();
 // ========================================================
 // UBAH NOMINAL KOIN CHECK-IN HARIAN DI BARIS INI (Hari 1 s.d. 7)
 // ========================================================
-const CHECKIN_REWARDS = [10000, 20000, 30000, 50000, 100000, 250000, 500000];
+const CHECKIN_REWARDS = [5000000, 3500000, 3500000, 4000000, 6000000, 7500000, 10000000];
 
 const I18N = {
   id: { dir: "ltr", subtitle: "Ruang Obrolan Suara & Pesta", google: "Lanjutkan dengan Google", fb: "Lanjutkan dengan Facebook", or: "ATAU", phone: "Masuk dengan Nomor Telepon", googleLoading: "Memuat akun Google...", sheetTitle: "Pilih akun", sheetSub: "untuk melanjutkan ke PanTalk", useAnother: "Gunakan akun lain", sheetFooter: "Untuk melanjutkan, Google akan membagikan nama, alamat email, dan foto profil Anda dengan PanTalk.", sendOtp: "Kirim Kode OTP", verifyOtp: "Verifikasi & Masuk", backLogin: "← Kembali ke Pilihan Login", terms: "Saya menyetujui Ketentuan Layanan & Kebijakan Privasi", setupProfile: "Lengkapi Profil Anda", changePhoto: "Ganti Foto Profil", nicknameLbl: "Nama Panggilan", genderLbl: "Jenis Kelamin", dobLbl: "Tanggal Lahir", saveProfile: "Masuk ke PanTalk", welcome: "Ruang obrolan suara resmi", months: ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"] },
