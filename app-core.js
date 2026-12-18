@@ -1,6 +1,11 @@
 const fbAuth = typeof auth !== "undefined" ? auth : firebase.auth();
 const fbDb = typeof db !== "undefined" ? db : firebase.database();
 
+// ========================================================
+// UBAH NOMINAL KOIN CHECK-IN HARIAN DI BARIS INI (Hari 1 s.d. 7)
+// ========================================================
+const CHECKIN_REWARDS = [10000, 20000, 30000, 50000, 100000, 250000, 500000];
+
 const I18N = {
   id: { dir: "ltr", subtitle: "Ruang Obrolan Suara & Pesta", google: "Lanjutkan dengan Google", fb: "Lanjutkan dengan Facebook", or: "ATAU", phone: "Masuk dengan Nomor Telepon", googleLoading: "Memuat akun Google...", sheetTitle: "Pilih akun", sheetSub: "untuk melanjutkan ke PanTalk", useAnother: "Gunakan akun lain", sheetFooter: "Untuk melanjutkan, Google akan membagikan nama, alamat email, dan foto profil Anda dengan PanTalk.", sendOtp: "Kirim Kode OTP", verifyOtp: "Verifikasi & Masuk", backLogin: "← Kembali ke Pilihan Login", terms: "Saya menyetujui Ketentuan Layanan & Kebijakan Privasi", setupProfile: "Lengkapi Profil Anda", changePhoto: "Ganti Foto Profil", nicknameLbl: "Nama Panggilan", genderLbl: "Jenis Kelamin", dobLbl: "Tanggal Lahir", saveProfile: "Masuk ke PanTalk", welcome: "Ruang obrolan suara resmi", months: ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"] },
   en: { dir: "ltr", subtitle: "Voice Chat Rooms & Party", google: "Continue with Google", fb: "Continue with Facebook", or: "OR", phone: "Sign in with Phone Number", googleLoading: "Loading Google accounts...", sheetTitle: "Choose an account", sheetSub: "to continue to PanTalk", useAnother: "Use another account", sheetFooter: "To continue, Google will share your name, email address, and profile picture with PanTalk.", sendOtp: "Send OTP Code", verifyOtp: "Verify & Sign In", backLogin: "← Back to Login Options", terms: "I agree to the Terms of Service & Privacy Policy", setupProfile: "Complete Your Profile", changePhoto: "Change Profile Photo", nicknameLbl: "Nickname", genderLbl: "Gender", dobLbl: "Date of Birth", saveProfile: "Enter PanTalk", welcome: "Official voice chat room", months: ["January","February","March","April","May","June","July","August","September","October","November","December"] },
@@ -10,6 +15,7 @@ const I18N = {
 const NEW_USER_BONUS_COINS = 400000;
 const ALLOWED_HOSTS = ["youjizz-tech.github.io", "pantalk-308da.web.app", "pantalk-308da.firebaseapp.com"];
 const GOOGLE_AVATAR_COLORS = ["#8e24aa", "#d84315", "#00897b", "#1e88e5", "#c2185b"];
+const REGION_FLAGS = { ID:"🇮🇩", MY:"🇲🇾", TW:"🇹🇼", HK:"🇭🇰", VN:"🇻🇳", IN:"🇮🇳", BD:"🇧🇩", PK:"🇵🇰", AR:"🇸🇦", ALL:"🌐" };
 
 let currentLang = "id";
 let selectedGender = "male";
@@ -20,8 +26,28 @@ let confirmationResult = null;
 let recaptchaVerifier = null;
 let dobState = { day: 1, month: 0, year: 2000 };
 let activeUserProfile = null;
-let currentRegionFilter = "ALL";
 let currentLobbyCategory = "popular";
+let lobbySearchQuery = "";
+
+function getRecentRooms() {
+  try { return JSON.parse(localStorage.getItem("pantalk_recent_rooms") || "[]"); } catch { return []; }
+}
+window.saveRecentRoom = function(info) {
+  if (!info || !info.roomId) return;
+  const list = getRecentRooms().filter(r => r.roomId !== info.roomId);
+  list.unshift({ ...info, visitedAt: Date.now() });
+  localStorage.setItem("pantalk_recent_rooms", JSON.stringify(list.slice(0, 30)));
+};
+
+function getFollowedRooms() {
+  try { return JSON.parse(localStorage.getItem("pantalk_followed_rooms") || "[]"); } catch { return []; }
+}
+window.saveFollowedRoom = function(info) {
+  if (!info || !info.roomId) return;
+  const list = getFollowedRooms().filter(r => r.roomId !== info.roomId);
+  list.unshift({ ...info, followedAt: Date.now() });
+  localStorage.setItem("pantalk_followed_rooms", JSON.stringify(list));
+};
 
 function showBlockedNotice() { document.getElementById("blocked-notice-box")?.classList.remove("hidden"); }
 function hideBlockedNotice() { document.getElementById("blocked-notice-box")?.classList.add("hidden"); }
@@ -139,28 +165,31 @@ function initPanTalkApp() {
     enterLobby(profileData);
   };
 
-  document.getElementById("btn-open-checkin").onclick = () => document.getElementById("checkin-modal").classList.remove("hidden");
-  document.getElementById("btn-claim-checkin").onclick = async () => {
-    if (!activeUserProfile || !fbAuth.currentUser) return;
-    const newCoins = Number(activeUserProfile.coins || 0) + 500;
-    activeUserProfile.coins = newCoins;
-    await fbDb.ref("users/" + fbAuth.currentUser.uid + "/coins").set(newCoins);
-    enterLobby(activeUserProfile);
-    document.getElementById("checkin-modal").classList.add("hidden");
-    alert("Check-in berhasil! +500 koin.");
-  };
-
-  document.querySelectorAll(".cat-tab").forEach(btn => btn.onclick = () => {
-    document.querySelectorAll(".cat-tab").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    currentLobbyCategory = btn.dataset.cat;
-    listenToLobbyRooms();
+  document.getElementById("btn-open-checkin")?.addEventListener("click", () => {
+    renderCheckinGrid();
+    document.getElementById("checkin-modal")?.classList.remove("hidden");
   });
 
-  document.querySelectorAll(".region-pill").forEach(btn => btn.onclick = () => {
-    document.querySelectorAll(".region-pill").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    currentRegionFilter = btn.dataset.region;
+  // TAB ATAS V8: Ikuti | Populer | Terkini
+  document.querySelectorAll(".top-tab-item").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".top-tab-item").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentLobbyCategory = btn.dataset.cat;
+      const isPop = currentLobbyCategory === "popular";
+      document.getElementById("popular-only-header")?.classList.toggle("hidden", !isPop);
+      document.getElementById("social-star-section")?.classList.toggle("hidden", !isPop);
+      document.getElementById("room-list-grid-extra")?.classList.toggle("hidden", !isPop);
+      listenToLobbyRooms();
+    };
+  });
+
+  // PENCARIAN ROOM
+  document.getElementById("btn-toggle-search")?.addEventListener("click", () => {
+    document.getElementById("lobby-search-bar")?.classList.toggle("hidden");
+  });
+  document.getElementById("input-search-room")?.addEventListener("input", (e) => {
+    lobbySearchQuery = e.target.value.trim().toLowerCase();
     listenToLobbyRooms();
   });
 
@@ -172,12 +201,15 @@ function initPanTalkApp() {
     const title = document.getElementById("input-room-title").value.trim() || `Room ${activeUserProfile.nickname}`;
     const region = document.getElementById("input-room-region").value;
     const roomId = "room-" + (activeUserProfile.pantalkId || user.uid.substring(0, 6));
-    await fbDb.ref("rooms/" + roomId + "/info").set({
+    const roomInfo = {
       roomId, title, region, ownerUid: user.uid, ownerId: activeUserProfile.pantalkId,
-      ownerName: activeUserProfile.nickname, photo: createRoomPhotoData || "assets/logo-pantalk.jpg", updatedAt: Date.now()
-    });
+      ownerName: activeUserProfile.nickname, ownerGender: activeUserProfile.gender || "male",
+      photo: createRoomPhotoData || "assets/logo-pantalk.jpg", pushScore: 100, listenerCount: 1, updatedAt: Date.now()
+    };
+    await fbDb.ref("rooms/" + roomId + "/info").set(roomInfo);
+    window.saveRecentRoom(roomInfo);
     document.getElementById("create-room-modal").classList.add("hidden");
-    window.joinVoiceRoom(roomId, title, createRoomPhotoData, user.uid, activeUserProfile.pantalkId);
+    window.joinVoiceRoom(roomId, title, roomInfo.photo, user.uid, activeUserProfile.pantalkId);
   };
 
   document.getElementById("btn-cancel-edit-profile").onclick = () => document.getElementById("edit-profile-modal").classList.add("hidden");
@@ -237,7 +269,18 @@ window.switchLobbyTab = function(tabName) {
 window.openMyPersonalRoom = function() {
   if (!activeUserProfile) return;
   const roomId = "room-" + (activeUserProfile.pantalkId || "100001");
-  window.joinVoiceRoom(roomId, `Room ${activeUserProfile.nickname}`, activeUserProfile.avatar, activeUserProfile.uid, activeUserProfile.pantalkId);
+  const info = {
+    roomId,
+    title: `Room ${activeUserProfile.nickname}`,
+    photo: activeUserProfile.avatar || "assets/logo-pantalk.jpg",
+    ownerUid: activeUserProfile.uid,
+    ownerId: activeUserProfile.pantalkId,
+    ownerName: activeUserProfile.nickname,
+    ownerGender: activeUserProfile.gender || "male",
+    region: "ID"
+  };
+  window.saveRecentRoom(info);
+  window.joinVoiceRoom(info.roomId, info.title, info.photo, info.ownerUid, info.ownerId);
 };
 
 window.openEditProfileModal = function() {
@@ -249,7 +292,7 @@ window.openEditProfileModal = function() {
 };
 
 window.openRankingModal = function(type) {
-  const titles = { contribution: "🏆 Peringkat Kontribusi", charm: "💖 Peringkat Pesona", game: "🎮 Peringkat Game" };
+  const titles = { contribution: "🏆 Peringkat Kontribusi", charm: "💖 Peringkat Pesona", game: "🎮 Peringkat Ruang" };
   document.getElementById("ranking-modal-title").textContent = titles[type] || titles.contribution;
   const rows = document.getElementById("ranking-list-rows");
   rows.innerHTML = "";
@@ -265,37 +308,80 @@ window.closeAllSheets = function() {
   });
 };
 
+function buildRoomCardV8(info, topLabel = "") {
+  const card = document.createElement("div");
+  card.className = "room-card-v8";
+  const flag = REGION_FLAGS[info.region] || "🇮🇩";
+  const isFemale = info.ownerGender === "female";
+  card.innerHTML = `
+    <div class="room-cover-v8" style="background-image:url('${info.photo || "assets/theme-default.jpg"}')">
+      ${topLabel ? `<span class="room-top-badge-v8">${topLabel}</span>` : ""}
+      <span class="room-count-badge-v8">ılı ${info.listenerCount || 0}</span>
+      <div class="room-bottom-overlay-v8">
+        <span>${flag}</span>
+        <span>${info.title || "Room"}</span>
+      </div>
+    </div>
+    <div class="room-host-row-v8">
+      <span class="gender-dot-v8 ${isFemale ? "female" : "male"}">${isFemale ? "♀" : "♂"}</span>
+      <span>${info.ownerName || "Host"}</span>
+    </div>
+  `;
+  card.onclick = () => {
+    window.saveRecentRoom(info);
+    window.joinVoiceRoom(info.roomId, info.title, info.photo, info.ownerUid, info.ownerId);
+  };
+  return card;
+}
+
 function listenToLobbyRooms() {
   const grid = document.getElementById("room-list-grid");
+  const extra = document.getElementById("room-list-grid-extra");
   if (!grid) return;
-  fbDb.ref("rooms").limitToLast(30).on("value", (snap) => {
+
+  if (currentLobbyCategory === "recent") {
     grid.innerHTML = "";
-    const addCard = (info) => {
-      const card = document.createElement("div");
-      card.className = "room-card-item";
-      card.innerHTML = `
-        <div class="room-card-cover" style="background-image:url('${info.photo || "assets/theme-default.jpg"}')">
-          <span class="room-tag-pill">${info.region || "ALL"}</span>
-        </div>
-        <div class="room-card-body">
-          <div class="room-card-title">${info.title}</div>
-          <div class="room-card-host">🏠 ${info.ownerName || "Host"}</div>
-        </div>
-      `;
-      card.onclick = () => window.joinVoiceRoom(info.roomId, info.title, info.photo, info.ownerUid, info.ownerId);
-      grid.appendChild(card);
-    };
-
-    if (currentRegionFilter === "ALL" || currentRegionFilter === "ID") {
-      addCard({ roomId: "official-party-01", title: "PanTalk Official Party", region: "ID", ownerName: "PanTalk System", photo: "assets/theme-default.jpg", ownerUid: "system", ownerId: "100001" });
+    const recent = getRecentRooms().filter(r => !lobbySearchQuery || (r.title || "").toLowerCase().includes(lobbySearchQuery));
+    if (!recent.length) {
+      grid.innerHTML = `<div style="grid-column:span 2;text-align:center;color:#94a3b8;padding:30px 10px;font-size:13px;">Belum ada riwayat ruangan yang dikunjungi.</div>`;
+      return;
     }
+    recent.forEach(r => grid.appendChild(buildRoomCardV8(r)));
+    return;
+  }
 
+  if (currentLobbyCategory === "follow") {
+    grid.innerHTML = "";
+    const followed = getFollowedRooms().filter(r => !lobbySearchQuery || (r.title || "").toLowerCase().includes(lobbySearchQuery));
+    if (!followed.length) {
+      grid.innerHTML = `<div style="grid-column:span 2;text-align:center;color:#94a3b8;padding:30px 10px;font-size:13px;">Belum ada ruangan yang kamu ikuti. Tekan ikon 💗 di dalam room untuk mengikuti.</div>`;
+      return;
+    }
+    followed.forEach(r => grid.appendChild(buildRoomCardV8(r)));
+    return;
+  }
+
+  fbDb.ref("rooms").limitToLast(40).on("value", (snap) => {
+    grid.innerHTML = "";
+    if (extra) extra.innerHTML = "";
+
+    const list = [
+   { roomId: "official-party-01", title: "PanTalk Official Party", region: "ID", ownerName: "PanTalk System", ownerGender: "male", photo: "assets/theme-default.jpg", ownerUid: "system", ownerId: "100001", pushScore: 999999, listenerCount: 25 }
+    ];
     snap.forEach((child) => {
       const info = (child.val() || {}).info;
       if (!info || info.roomId === "official-party-01") return;
-      if (currentRegionFilter !== "ALL" && info.region !== currentRegionFilter) return;
-      if (currentLobbyCategory === "mine" && activeUserProfile && info.ownerUid !== activeUserProfile.uid) return;
-      addCard(info);
+      list.push({ ...info, pushScore: Number(info.pushScore || 0) });
+    });
+
+    const filtered = list
+      .filter(r => !lobbySearchQuery || (r.title || "").toLowerCase().includes(lobbySearchQuery) || String(r.ownerId || "").includes(lobbySearchQuery))
+      .sort((a, b) => b.pushScore - a.pushScore);
+
+    filtered.forEach((info, idx) => {
+      const badge = idx === 0 ? "Hari Top 1" : idx === 1 ? "Hari Top 2" : idx < 4 ? `Hari Top ${idx + 1}` : "";
+      if (idx < 4 || !extra) grid.appendChild(buildRoomCardV8(info, badge));
+      else extra.appendChild(buildRoomCardV8(info));
     });
   });
 }
@@ -341,7 +427,8 @@ function applyLanguage(lang) {
   document.getElementById("txt-fb-login").textContent = t.fb;
   document.getElementById("txt-or").textContent = t.or;
   document.getElementById("txt-phone-login").textContent = t.phone;
-  document.getElementById("lobby-welcome-msg").textContent = t.welcome;
+  const welcomeEl = document.getElementById("lobby-welcome-msg");
+  if (welcomeEl) welcomeEl.textContent = t.welcome;
   renderDobWheels();
 }
 
@@ -388,18 +475,173 @@ function enterLobby(p) {
   const name = p.nickname || p.username || "User";
   const coins = Number(p.coins || 0).toLocaleString("id-ID");
   const avatar = p.avatar || "assets/logo-pantalk.jpg";
-  document.getElementById("lobby-avatar").src = avatar;
-  document.getElementById("lobby-name").textContent = name;
-  document.getElementById("lobby-meta").textContent = `ID: ${p.pantalkId || "100001"} • 🪙 ${coins}`;
-  document.getElementById("profile-page-avatar").src = avatar;
-  document.getElementById("profile-page-name").textContent = name;
-  document.getElementById("profile-page-id").textContent = `ID: ${p.pantalkId || "100001"}`;
-  document.getElementById("profile-page-gender").textContent = p.gender === "female" ? "♀ Perempuan" : "♂ Laki-laki";
-  document.getElementById("profile-page-dob").textContent = `🎂 ${p.dob || "2000-01-01"}`;
-  document.getElementById("profile-page-coins").textContent = coins;
-  document.getElementById("profile-page-diamonds").textContent = Number(p.diamonds || 0).toLocaleString("id-ID");
+
+  const lobbyAvatar = document.getElementById("lobby-avatar");
+  if (lobbyAvatar) lobbyAvatar.src = avatar;
+  const lobbyName = document.getElementById("lobby-name");
+  if (lobbyName) lobbyName.textContent = name;
+  const lobbyMeta = document.getElementById("lobby-meta");
+  if (lobbyMeta) lobbyMeta.textContent = `ID: ${p.pantalkId || "100001"} • 🪙 ${coins}`;
+
+  const profileAvatar = document.getElementById("profile-page-avatar");
+  if (profileAvatar) profileAvatar.src = avatar;
+  const profileName = document.getElementById("profile-page-name");
+  if (profileName) profileName.textContent = name;
+  const profileId = document.getElementById("profile-page-id");
+  if (profileId) profileId.textContent = `ID: ${p.pantalkId || "100001"}`;
+
   switchScreen("screen-main");
+  renderCheckinGrid();
+  const state = getCheckinState();
+  if (state.lastDate !== getTodayKey()) {
+    document.getElementById("checkin-modal")?.classList.remove("hidden");
+  }
 }
+
+// ========================================================
+// CHECK-IN HARIAN (Reset Jam 12:00 Malam, Berurutan 1-7)
+// ========================================================
+function getTodayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function getYesterdayKey() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function getCheckinState() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("pantalk_checkin_state") || '{"streak":0,"lastDate":""}');
+    const today = getTodayKey();
+    const yesterday = getYesterdayKey();
+    if (raw.lastDate && raw.lastDate !== today && raw.lastDate !== yesterday) {
+      return { streak: 0, lastDate: raw.lastDate };
+    }
+    return raw;
+  } catch { return { streak: 0, lastDate: "" }; }
+}
+
+function renderCheckinGrid() {
+  const grid = document.getElementById("checkin-days-grid");
+  const streakTxt = document.getElementById("checkin-streak-text");
+  const btn = document.getElementById("btn-claim-checkin");
+  if (!grid) return;
+
+  const state = getCheckinState();
+  const today = getTodayKey();
+  const alreadyClaimed = state.lastDate === today;
+  const currentDayIndex = alreadyClaimed ? state.streak - 1 : state.streak % 7;
+
+  if (streakTxt) streakTxt.textContent = `Sudah check-in ${state.streak} hari`;
+  grid.innerHTML = CHECKIN_REWARDS.map((amount, idx) => {
+    const isClaimed = alreadyClaimed ? idx < state.streak : idx < (state.streak % 7);
+    const isToday = !alreadyClaimed && idx === currentDayIndex;
+    return `
+      <div class="ci-v9-box ${idx === 6 ? "day-7" : ""} ${isClaimed ? "claimed" : ""} ${isToday ? "active-today" : ""}">
+        <span class="ci-v9-day">${idx + 1}</span>
+        <span class="ci-v9-coin">🪙</span>
+        ${isClaimed ? `<span class="ci-v9-check">✓</span>` : `<span class="ci-v9-val">${amount.toLocaleString("id-ID")}</span>`}
+      </div>
+    `;
+  }).join("");
+
+  if (btn) {
+    btn.disabled = alreadyClaimed;
+    btn.textContent = alreadyClaimed ? "Sudah check-in" : `Klaim Hari ${currentDayIndex + 1}`;
+    btn.onclick = async () => {
+      if (alreadyClaimed || !activeUserProfile || !fbAuth.currentUser) return;
+      const reward = CHECKIN_REWARDS[currentDayIndex];
+      const newCoins = Number(activeUserProfile.coins || 0) + reward;
+      activeUserProfile.coins = newCoins;
+      await fbDb.ref("users/" + fbAuth.currentUser.uid + "/coins").set(newCoins);
+
+      const newStreak = (state.streak % 7) + 1;
+      localStorage.setItem("pantalk_checkin_state", JSON.stringify({ streak: newStreak, lastDate: today }));
+      renderCheckinGrid();
+
+      document.getElementById("checkin-popup-amount").textContent = reward.toLocaleString("id-ID");
+      document.getElementById("checkin-success-popup").classList.remove("hidden");
+    };
+  }
+}
+
+// ========================================================
+// DOMPET, DETAIL (PAYMENT / PENGELUARAN / PEMASUKAN) & EXCHANGE 45%
+// ========================================================
+function getWalletLogs(key) {
+  try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch { return []; }
+}
+window.addWalletExpense = function(label, amount) {
+  const list = getWalletLogs("pantalk_wallet_expense");
+  list.unshift({ label, amount, time: new Date().toLocaleString("id-ID") });
+  localStorage.setItem("pantalk_wallet_expense", JSON.stringify(list.slice(0, 50)));
+};
+window.addWalletIncome = function(label, amount, giftType = "normal") {
+  const diamondGain = giftType === "lucky" ? Math.floor(amount * 0.20) : amount;
+  const list = getWalletLogs("pantalk_wallet_income");
+  list.unshift({ label: `${label} (${giftType === "lucky" ? "Lucky 20%" : "100%"})`, amount: diamondGain, time: new Date().toLocaleString("id-ID") });
+  localStorage.setItem("pantalk_wallet_income", JSON.stringify(list.slice(0, 50)));
+  if (activeUserProfile && fbAuth.currentUser) {
+    activeUserProfile.diamonds = Number(activeUserProfile.diamonds || 0) + diamondGain;
+    fbDb.ref("users/" + fbAuth.currentUser.uid + "/diamonds").set(activeUserProfile.diamonds);
+  }
+};
+
+window.openWalletModal = function(tab = "koin") {
+  if (!activeUserProfile) return;
+  document.getElementById("wallet-coin-balance").textContent = Number(activeUserProfile.coins || 0).toLocaleString("id-ID");
+  document.getElementById("wallet-diamond-balance").textContent = Number(activeUserProfile.diamonds || 0).toLocaleString("id-ID");
+  switchWalletTab(tab);
+  document.getElementById("wallet-modal").classList.remove("hidden");
+};
+window.switchWalletTab = function(tab) {
+  document.getElementById("wtab-koin").classList.toggle("active", tab === "koin");
+  document.getElementById("wtab-diamond").classList.toggle("active", tab === "diamond");
+  document.getElementById("wallet-pane-koin").classList.toggle("hidden", tab !== "koin");
+  document.getElementById("wallet-pane-diamond").classList.toggle("hidden", tab !== "diamond");
+};
+document.getElementById("input-exchange-diamond")?.addEventListener("input", (e) => {
+  const val = Math.max(0, Number(e.target.value || 0));
+  const netCoins = Math.floor(val * 0.55);
+  document.getElementById("exchange-preview").textContent = `Diterima: ${netCoins.toLocaleString("id-ID")} Koin (potongan 45%)`;
+});
+window.executeDiamondExchange = async function() {
+  if (!activeUserProfile || !fbAuth.currentUser) return;
+  const val = Math.floor(Number(document.getElementById("input-exchange-diamond").value || 0));
+  const curDia = Number(activeUserProfile.diamonds || 0);
+  if (val <= 0 || val > curDia) return alert("Jumlah Diamond tidak mencukupi.");
+  const netCoins = Math.floor(val * 0.55);
+  activeUserProfile.diamonds = curDia - val;
+  activeUserProfile.coins = Number(activeUserProfile.coins || 0) + netCoins;
+  await fbDb.ref("users/" + fbAuth.currentUser.uid).update({ diamonds: activeUserProfile.diamonds, coins: activeUserProfile.coins });
+  document.getElementById("wallet-diamond-balance").textContent = activeUserProfile.diamonds.toLocaleString("id-ID");
+  document.getElementById("wallet-coin-balance").textContent = activeUserProfile.coins.toLocaleString("id-ID");
+  document.getElementById("input-exchange-diamond").value = "";
+  document.getElementById("exchange-preview").textContent = "Diterima: 0 Koin";
+  alert(`Exchange berhasil! +${netCoins.toLocaleString("id-ID")} Koin.`);
+};
+
+window.openWalletDetailModal = function(tab = "payment") {
+  switchDetailTab(tab);
+  document.getElementById("wallet-detail-modal").classList.remove("hidden");
+};
+window.switchDetailTab = function(tab) {
+  ["payment","expense","income"].forEach(t => document.getElementById("dtab-" + t)?.classList.toggle("active", t === tab));
+  const box = document.getElementById("wallet-detail-content");
+  if (tab === "payment") {
+    box.innerHTML = [
+      { p: "50.000 Koin", h: "Rp 10.000" },
+      { p: "250.000 Koin", h: "Rp 45.000" },
+      { p: "1.000.000 Koin", h: "Rp 160.000" }
+    ].map(x => `<div class="detail-row-item"><span>🪙 ${x.p}</span><strong>${x.h}</strong></div>`).join("");
+    return;
+  }
+  const logs = getWalletLogs(tab === "expense" ? "pantalk_wallet_expense" : "pantalk_wallet_income");
+  box.innerHTML = logs.length
+    ? logs.map(l => `<div class="detail-row-item"><span>${l.label}<br><small style="color:#94a3b8">${l.time}</small></span><strong>${tab === "expense" ? "🪙 -" : "💎 +"}${Number(l.amount).toLocaleString("id-ID")}</strong></div>`).join("")
+    : `<div style="text-align:center;color:#94a3b8;padding:20px;font-size:12px;">Belum ada riwayat.</div>`;
+};
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPanTalkApp);
 else initPanTalkApp();
