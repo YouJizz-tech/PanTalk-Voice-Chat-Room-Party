@@ -656,3 +656,164 @@ html, body {
 .exchange-preview { font-size: 12px; color: #34d399; font-weight: 700; margin-bottom: 8px; }
 .wallet-detail-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .detail-row-item { padding: 10px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); font-size: 12px; display: flex; justify-content: space-between; }
+
+/* =========================================
+   UPGRADE v11: 3D TIMBUL, TRANSPARAN & PROPORSIONAL
+   ========================================= */
+.header-group { display: flex; width: 100%; justify-content: space-between; align-items: center; }
+.header-group.hidden { display: none !important; }
+
+/* Tombol Header 3D */
+.icon-circle-3d, .home-plus-btn-3d {
+  width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+  background: linear-gradient(145deg, #1e293b, #0f172a);
+  box-shadow: 0 5px 12px rgba(0,0,0,0.55), inset 0 1px 2px rgba(255,255,255,0.3);
+  color: #fff; font-size: 16px; display: flex; align-items: center; justify-content: center;
+}
+.home-plus-btn-3d {
+  width: auto; padding: 0 12px; border-radius: 20px;
+  background: linear-gradient(145deg, #10b981, #047857);
+  box-shadow: 0 5px 14px rgba(16,185,129,0.4), inset 0 1px 2px rgba(255,255,255,0.45);
+}
+
+/* Ukuran Kartu Room Proporsional & 3D */
+.room-grid-v11 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.room-grid-v11 .room-card-v8,
+.room-grid-v11 > div {
+  border-radius: 16px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.16);
+  box-shadow: 0 8px 18px rgba(0,0,0,0.55), inset 0 1px 1px rgba(255,255,255,0.2);
+}
+.room-grid-v11 img { height: 118px !important; object-fit: cover; }
+
+/* Banner & Ranking 3D */
+.room-banner-compact-3d {
+  border-radius: 18px; overflow: hidden; background-size: cover; background-position: center;
+  border: 1px solid rgba(16,185,129,0.4);
+  box-shadow: 0 10px 22px rgba(0,0,0,0.6), inset 0 1px 3px rgba(255,255,255,0.25);
+}
+.live-badge-3d {
+  display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 800;
+  background: linear-gradient(135deg, #f97316, #dc2626);
+  box-shadow: 0 3px 8px rgba(220,38,38,0.5), inset 0 1px 1px rgba(255,255,255,0.4);
+}
+.rank-tile-card-3d {
+  border-radius: 14px; padding: 10px 8px; border: 1px solid rgba(255,255,255,0.18);
+  box-shadow: 0 6px 14px rgba(0,0,0,0.45), inset 0 1px 2px rgba(255,255,255,0.25);
+  color: #fff; text-align: left;
+}
+.rank-tile-card-3d.r-gold { background: linear-gradient(145deg, rgba(180,130,30,0.65), rgba(45,30,5,0.85)); }
+.rank-tile-card-3d.r-purple { background: linear-gradient(145deg, rgba(126,34,206,0.65), rgba(35,10,60,0.85)); }
+.rank-tile-card-3d.r-cyan { background: linear-gradient(145deg, rgba(14,165,233,0.65), rgba(10,35,60,0.85)); }
+
+/* Tombol Check-In 3D Melayang (Pojok Kanan Bawah) */
+.fab-checkin-3d, .fab-moment-3d {
+  position: fixed; right: 16px; bottom: 78px; z-index: 95;
+  width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45);
+  display: flex; align-items: center; justify-content: center; font-size: 26px; cursor: pointer;
+  background: linear-gradient(145deg, #38bdf8, #4f46e5);
+  box-shadow: 0 10px 24px rgba(79,70,229,0.55), inset 0 2px 4px rgba(255,255,255,0.6), inset 0 -3px 6px rgba(0,0,0,0.35);
+  transition: transform 0.15s ease;
+}
+.fab-checkin-3d:active, .fab-moment-3d:active { transform: scale(0.92); }
+.fab-check-badge {
+  position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%;
+  background: linear-gradient(135deg, #22c55e, #15803d); color: #fff; font-size: 13px; font-weight: 900;
+  border: 2px solid #fff; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+}
+.fab-moment-3d {
+  background: linear-gradient(145deg, #a855f7, #ec4899); color: #fff; font-weight: 900; font-size: 28px;
+}
+
+/* Modal Check-In X di Tengah Bawah */
+.checkin-col-backdrop { flex-direction: column !important; gap: 16px !important; }
+.checkin-v9-close-x-center {
+  width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.65);
+  background: rgba(15,23,42,0.85); color: #fff; font-size: 20px; font-weight: 700;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.6); cursor: pointer;
+}
+
+/* Profil Transparan tembus bg-auth.png + Banner Belakang Avatar */
+.profile-v11-transparent { background: transparent !important; padding: 0 12px 92px !important; }
+.profile-v11-banner-wrap {
+  position: relative; margin: 0 -12px 14px; padding: 20px 16px 18px;
+  background-size: cover; background-position: center; border-radius: 0 0 24px 24px; overflow: hidden;
+  box-shadow: 0 10px 26px rgba(0,0,0,0.55);
+}
+.profile-v11-banner-overlay {
+  position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,15,30,0.35), rgba(5,10,20,0.88));
+}
+.profile-v11-top-spacer { position: relative; z-index: 2; padding-top: 28px; }
+.profile-v9-avatar-3d img {
+  width: 72px; height: 72px; border-radius: 50%; object-fit: cover;
+  border: 3px solid #38bdf8; box-shadow: 0 8px 18px rgba(0,0,0,0.6);
+}
+.profile-v9-vip-banner-3d, .dual-v9-card-3d, .profile-v11-grid-card-3d, .glass-card-3d, .official-msg-card-3d, .dark-modal-card-3d {
+  border-radius: 18px; border: 1px solid rgba(255,255,255,0.18);
+  box-shadow: 0 10px 22px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.22);
+}
+.profile-v9-vip-banner-3d {
+  display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; margin-bottom: 12px;
+  background: linear-gradient(135deg, rgba(15,65,85,0.9), rgba(10,25,45,0.92));
+}
+.dual-v9-card-3d { padding: 14px; display: flex; justify-content: space-between; align-items: center; }
+.profile-v11-grid-card-3d {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 16px; margin-top: 12px;
+  background: rgba(15,23,42,0.75); backdrop-filter: blur(10px);
+}
+.pv9-ico-3d { font-size: 26px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5)); }
+
+/* Message, Moment, Dompet, Tingkat, Toko */
+.official-msg-card-3d, .wallet-method-card-3d {
+  display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 12px;
+  background: rgba(15,23,42,0.82); cursor: pointer;
+}
+.msg-avatar-circle.official-ico {
+  width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #f59e0b, #d97706); font-size: 22px;
+}
+.msg-row-text, .wm-info { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.msg-row-text span, .wm-info span { font-size: 12px; color: #94a3b8; }
+.wallet-v11-card {
+  width: 92%; max-width: 400px; border-radius: 22px; padding: 16px;
+  background: linear-gradient(160deg, #0f172a, #020617); border: 1px solid rgba(255,255,255,0.2);
+  box-shadow: 0 18px 40px rgba(0,0,0,0.75);
+}
+.wallet-balance-box-3d {
+  display: flex; justify-content: space-between; align-items: center; padding: 16px; border-radius: 16px; margin-bottom: 14px;
+}
+.wallet-method-label { font-size: 13px; color: #cbd5e1; margin: 12px 0 8px; font-weight: 700; }
+.wm-ico { font-size: 26px; }
+.level-list-3d { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.level-row-card {
+  display: flex; justify-content: space-between; padding: 14px; border-radius: 14px;
+  background: rgba(30,41,59,0.85); border: 1px solid rgba(255,255,255,0.16);
+}
+.shop-cat-grid-3d { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.shop-cat-item {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px;
+  border-radius: 14px; background: rgba(30,41,59,0.85); border: 1px solid rgba(255,255,255,0.16);
+  font-size: 24px;
+}
+.shop-cat-item span { font-size: 11px; color: #e2e8f0; text-align: center; }
+.moment-textarea {
+  width: 100%; border-radius: 12px; padding: 12px; border: 1px solid rgba(255,255,255,0.2);
+  background: rgba(15,23,42,0.85); color: #fff; font-size: 14px;
+}
+.primary-btn-3d {
+  width: 100%; padding: 12px; border: none; border-radius: 14px; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #10b981, #059669);
+  box-shadow: 0 6px 16px rgba(16,185,129,0.45), inset 0 1px 2px rgba(255,255,255,0.45);
+}
+.dark-modal-card-3d {
+  width: 90%; max-width: 390px; padding: 18px; background: linear-gradient(160deg, #0f172a, #020617);
+}
+.bottom-nav-bar-3d {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 64px; z-index: 90;
+  display: flex; justify-content: space-around; align-items: center;
+  background: rgba(8,14,26,0.92); backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(255,255,255,0.14);
+  box-shadow: 0 -8px 24px rgba(0,0,0,0.65);
+    }
+                                                                                                             
