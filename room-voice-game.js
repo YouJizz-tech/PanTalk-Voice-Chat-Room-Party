@@ -93,6 +93,16 @@ window.leaveVoiceRoom = async function() {
 
 window.followCurrentRoom = function() {
   document.getElementById("btn-follow-room")?.classList.add("hidden");
+  if (typeof window.saveFollowedRoom === "function" && currentRoomId) {
+    window.saveFollowedRoom({
+      roomId: currentRoomId,
+      title: document.getElementById("active-room-title")?.innerText || "Room",
+      photo: document.getElementById("active-room-photo")?.src || "assets/theme-default.jpg",
+      ownerUid: currentRoomOwnerUid,
+      ownerId: document.getElementById("active-room-id")?.innerText.replace("ID: ", "") || "",
+      region: "ID"
+    });
+  }
 };
 
 function listenToRoomSeats(roomId) {
