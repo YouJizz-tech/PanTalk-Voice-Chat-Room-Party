@@ -173,7 +173,6 @@ function renderInAppGoogleSheet() {
 }
 
 function triggerGoogleSignIn(loginHintEmail = null) {
-  alert("v12 aktif");
   const provider = new firebase.auth.GoogleAuthProvider();
   const params = { prompt: "select_account" };
   if (loginHintEmail) params.login_hint = loginHintEmail;
