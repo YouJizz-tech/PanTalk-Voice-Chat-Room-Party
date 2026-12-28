@@ -1,113 +1,303 @@
+// =========================================================
+// KONFIGURASI VOICE ROOM & AGORA
+// =========================================================
 const AGORA_APP_ID = "71ee24be956841b0a86769748c771051";
-const AGORA_TOKEN = null;
+const AGORA_TOKEN = null;            // Isi token manual jika uji coba
+const AGORA_TOKEN_SERVER_URL = "";   // Isi URL Token Server (Option B) jika sudah siap
+const DEFAULT_SEAT_COUNT = 8;
+const DEFAULT_AVATAR = "assets/logo-pantalk.jpg";
+const DEFAULT_ROOM_PHOTO = "assets/theme-default.jpg";
+
+// GIFT & COMBO CONFIG (Dikosongkan sementara)
+const COMBO_NORMAL = [];
+const COMBO_LUCKY = [];
+// =========================================================
 
 let rtcClient = null;
 let localAudioTrack = null;
 let isAgoraJoined = false;
 let currentRoomId = null;
 let currentRoomOwnerUid = null;
-let currentSeatCount = 8;
+let currentRoomOwnerId = "";
+let currentSeatCount = DEFAULT_SEAT_COUNT;
+let currentMicMode = "free";
 let currentSeatIndex = -1;
 let selectedSeatIndex = -1;
 let selectedTargetUser = null;
 let isMicMuted = false;
 let isSpeakerMuted = false;
-let roomSeatsListener = null;
-let roomChatListener = null;
-
-// GIFT & COMBO CONFIG
-const COMBO_NORMAL = [1, 5, 10, 15, 20];
-const COMBO_LUCKY = [1, 7, 17, 66, 77, 599, 777, 1250, 2000];
+let cachedUserProfile = null;
+let latestSeatsData = {};
+let latestSeatStates = {};
 let currentGiftCategory = "gift";
 let currentComboVal = 1;
-
-// AMPAO CONFIG
 let currentAmpaoType = "normal";
-let selectedAmpaoAmount = 50000;
-let selectedAmpaoSplit = 5;
 let selectedAmpaoTimer = "Langsung";
+
+// Referensi listener Firebase agar tidak duplikat dan bersih saat keluar room
+let roomSeatsRef = null;
+let roomSeatsHandler = null;
+let roomSeatStatesRef = null;
+let roomSeatStatesHandler = null;
+let roomChatRef = null;
+let roomChatHandler = null;
+let roomInfoRef = null;
+let roomInfoHandler = null;
+
+function getRoomDb() {
+  return typeof db !== "undefined" ? db : firebase.database();
+}
+
+function getRoomAuth() {
+  return typeof auth !== "undefined" ? auth : firebase.auth();
+}
+
+function hideRoomEl(id) {
+  document.getElementById(id)?.classList.add("hidden");
+}
+
+function showRoomEl(id) {
+  document.getElementById(id)?.classList.remove("hidden");
+}
+
+function safeCloseSheets() {
+  if (typeof window.closeAllSheets === "function") {
+    window.closeAllSheets();
+    return;
+  }
+  ["gift-drawer", "game-drawer", "extra-box-drawer", "room-settings-modal", "room-share-modal", "seat-action-modal"].forEach(hideRoomEl);
+}
+
+async function getCurrentRoomUserProfile(uid) {
+  if (cachedUserProfile && cachedUserProfile.uid === uid) return cachedUserProfile;
+  try {
+    const snap = await getRoomDb().ref(`users/${uid}`).once("value");
+    const p = snap.val() || {};
+    cachedUserProfile = {
+      uid,
+      pantalkId: p.pantalkId || "100001",
+      name: p.nickname || p.username || "User",
+      avatar: p.avatar || DEFAULT_AVATAR
+    };
+  } catch (err) {
+    console.warn("Gagal membaca profil room:", err.message);
+    const u = getRoomAuth().currentUser;
+    cachedUserProfile = {
+      uid,
+      pantalkId: "100001",
+      name: u?.displayName || "User",
+      avatar: u?.photoURL || DEFAULT_AVATAR
+    };
+  }
+  return cachedUserProfile;
+}
+
+function detachRoomListeners() {
+  if (roomSeatsRef && roomSeatsHandler) roomSeatsRef.off("value", roomSeatsHandler);
+  if (roomSeatStatesRef && roomSeatStatesHandler) roomSeatStatesRef.off("value", roomSeatStatesHandler);
+  if (roomChatRef && roomChatHandler) roomChatRef.off("value", roomChatHandler);
+  if (roomInfoRef && roomInfoHandler) roomInfoRef.off("value", roomInfoHandler);
+  roomSeatsRef = roomSeatsHandler = null;
+  roomSeatStatesRef = roomSeatStatesHandler = null;
+  roomChatRef = roomChatHandler = null;
+  roomInfoRef = roomInfoHandler = null;
+}
+
+async function fetchAgoraToken(channelName, uid) {
+  if (!AGORA_TOKEN_SERVER_URL) return AGORA_TOKEN;
+  try {
+    const sep = AGORA_TOKEN_SERVER_URL.includes("?") ? "&" : "?";
+    const url = `${AGORA_TOKEN_SERVER_URL}${sep}channel=${encodeURIComponent(channelName)}&uid=${encodeURIComponent(uid)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    return data.token || null;
+  } catch (err) {
+    console.warn("Token Server Agora gagal:", err.message);
+    return AGORA_TOKEN;
+  }
+}
 
 function initAgoraClient() {
   if (!rtcClient && window.AgoraRTC) {
     rtcClient = AgoraRTC.createClient({ mode: "live", codec: "vp8" });
     rtcClient.setClientRole("audience");
     rtcClient.on("user-published", async (user, mediaType) => {
-      await rtcClient.subscribe(user, mediaType);
-      if (mediaType === "audio" && !isSpeakerMuted) user.audioTrack.play();
+      try {
+        await rtcClient.subscribe(user, mediaType);
+        if (mediaType === "audio" && user.audioTrack && !isSpeakerMuted) {
+          user.audioTrack.play();
+        }
+      } catch (err) {
+        console.warn("Agora subscribe error:", err.message);
+      }
+    });
+    rtcClient.on("user-unpublished", (user, mediaType) => {
+      if (mediaType === "audio" && user.audioTrack) {
+        try { user.audioTrack.stop(); } catch (e) {}
+      }
     });
   }
 }
 
 window.joinVoiceRoom = async function(roomId, roomTitle, roomPhoto, ownerUid, ownerId) {
-  const user = firebase.auth().currentUser;
+  const user = getRoomAuth().currentUser;
   if (!user) return alert("Silakan login terlebih dahulu!");
+
+  if (currentRoomId && currentRoomId !== roomId) {
+    await window.leaveVoiceRoom();
+  }
+  detachRoomListeners();
 
   currentRoomId = roomId;
   currentRoomOwnerUid = ownerUid || user.uid;
+  currentRoomOwnerId = ownerId || roomId;
+  currentSeatCount = DEFAULT_SEAT_COUNT;
+  currentMicMode = "free";
   currentSeatIndex = -1;
   isMicMuted = false;
   isAgoraJoined = false;
+  latestSeatsData = {};
+  latestSeatStates = {};
+  cachedUserProfile = null;
 
-  document.getElementById("active-room-title").innerText = roomTitle || "PanTalk Party Room";
-  document.getElementById("active-room-id").innerText = "ID: " + (ownerId || roomId);
-  if (roomPhoto) document.getElementById("active-room-photo").src = roomPhoto;
-  document.getElementById("btn-follow-room")?.classList.remove("hidden");
+  const titleEl = document.getElementById("active-room-title");
+  if (titleEl) titleEl.innerText = roomTitle || "PanTalk Party Room";
+  const idEl = document.getElementById("active-room-id");
+  if (idEl) idEl.innerText = "ID: " + currentRoomOwnerId;
+  const photoEl = document.getElementById("active-room-photo");
+  if (photoEl) photoEl.src = roomPhoto || DEFAULT_ROOM_PHOTO;
+  showRoomEl("btn-follow-room");
 
-  document.getElementById("screen-main")?.classList.add("hidden");
-  document.getElementById("screen-room")?.classList.remove("hidden");
-  document.getElementById("btn-room-mic")?.classList.add("hidden");
+  hideRoomEl("screen-main");
+  showRoomEl("screen-room");
+  hideRoomEl("btn-room-mic");
+  renderMicSeats({});
 
-  initAgoraClient();
-  try {
-    if (rtcClient) {
-      await rtcClient.setClientRole("audience");
-      await rtcClient.join(AGORA_APP_ID, roomId, AGORA_TOKEN, user.uid);
-      isAgoraJoined = true;
-    }
-  } catch (err) {
-    console.warn("Agora join info:", err.message);
-  }
+  await getCurrentRoomUserProfile(user.uid);
 
+  listenToRoomInfo(roomId);
   listenToRoomSeats(roomId);
+  listenToRoomSeatStates(roomId);
   listenToRoomChat(roomId);
   sendSystemRoomChat(roomId, "bergabung ke dalam ruang suara.");
+
+  initAgoraClient();
+  if (rtcClient) {
+    try {
+      const token = await fetchAgoraToken(roomId, user.uid);
+      await rtcClient.setClientRole("audience");
+      await rtcClient.join(AGORA_APP_ID, roomId, token, user.uid);
+      isAgoraJoined = true;
+    } catch (err) {
+      console.warn("Agora join info:", err.message);
+    }
+  }
 };
 
 window.keepRoomBackground = function() {
-  document.getElementById("room-exit-modal")?.classList.add("hidden");
-  document.getElementById("screen-room")?.classList.add("hidden");
-  document.getElementById("screen-main")?.classList.remove("hidden");
+  hideRoomEl("room-exit-modal");
+  hideRoomEl("screen-room");
+  showRoomEl("screen-main");
 };
 
 window.leaveVoiceRoom = async function() {
-  document.getElementById("room-exit-modal")?.classList.add("hidden");
-  if (currentRoomId && currentSeatIndex !== -1) await leaveMicSeat();
-  if (rtcClient && isAgoraJoined) { try { await rtcClient.leave(); } catch (e) {} }
+  hideRoomEl("room-exit-modal");
+  safeCloseSheets();
+  if (currentRoomId && currentSeatIndex !== -1) {
+    await leaveMicSeat();
+  }
+  if (rtcClient && isAgoraJoined) {
+    try { await rtcClient.leave(); } catch (e) {}
+  }
   isAgoraJoined = false;
-  if (roomSeatsListener && currentRoomId) firebase.database().ref(`rooms/${currentRoomId}/seats`).off("value", roomSeatsListener);
-  if (roomChatListener && currentRoomId) firebase.database().ref(`rooms/${currentRoomId}/messages`).off("value", roomChatListener);
+  detachRoomListeners();
   currentRoomId = null;
-  document.getElementById("screen-room")?.classList.add("hidden");
-  document.getElementById("screen-main")?.classList.remove("hidden");
+  currentRoomOwnerUid = null;
+  currentSeatIndex = -1;
+  latestSeatsData = {};
+  latestSeatStates = {};
+  cachedUserProfile = null;
+  hideRoomEl("btn-room-mic");
+  hideRoomEl("screen-room");
+  showRoomEl("screen-main");
 };
 
 window.followCurrentRoom = function() {
-  document.getElementById("btn-follow-room")?.classList.add("hidden");
+  hideRoomEl("btn-follow-room");
   if (typeof window.saveFollowedRoom === "function" && currentRoomId) {
     window.saveFollowedRoom({
       roomId: currentRoomId,
       title: document.getElementById("active-room-title")?.innerText || "Room",
-      photo: document.getElementById("active-room-photo")?.src || "assets/theme-default.jpg",
+      photo: document.getElementById("active-room-photo")?.src || DEFAULT_ROOM_PHOTO,
       ownerUid: currentRoomOwnerUid,
-      ownerId: document.getElementById("active-room-id")?.innerText.replace("ID: ", "") || "",
+      ownerId: currentRoomOwnerId,
       region: "ID"
     });
   }
 };
 
+function listenToRoomInfo(roomId) {
+  roomInfoRef = getRoomDb().ref(`rooms/${roomId}/info`);
+  roomInfoHandler = (snap) => {
+    const info = snap.val();
+    if (!info) return;
+    if (info.title) {
+      const titleEl = document.getElementById("active-room-title");
+      if (titleEl) titleEl.innerText = info.title;
+    }
+    if (info.photo) {
+      const photoEl = document.getElementById("active-room-photo");
+      if (photoEl) photoEl.src = info.photo;
+    }
+    const nextCount = Number(info.seatCount);
+    if ([8, 12, 20].includes(nextCount) && nextCount !== currentSeatCount) {
+      currentSeatCount = nextCount;
+      renderMicSeats(latestSeatsData);
+    }
+    if (info.micMode) {
+      currentMicMode = info.micMode;
+    }
+  };
+  roomInfoRef.on("value", roomInfoHandler, (err) => console.warn("Room info error:", err.message));
+}
+
 function listenToRoomSeats(roomId) {
-  const ref = firebase.database().ref(`rooms/${roomId}/seats`);
-  roomSeatsListener = ref.on("value", (snap) => renderMicSeats(snap.val() || {}));
+  roomSeatsRef = getRoomDb().ref(`rooms/${roomId}/seats`);
+  roomSeatsHandler = (snap) => {
+    latestSeatsData = snap.val() || {};
+    const user = getRoomAuth().currentUser;
+
+    // Jika kursi user dihapus oleh owner/admin (kick), matikan mic lokal otomatis
+    if (user && currentSeatIndex !== -1) {
+      const mine = latestSeatsData[currentSeatIndex];
+      if (!mine || mine.uid !== user.uid) {
+        cleanupLocalMicTrack();
+        currentSeatIndex = -1;
+        hideRoomEl("btn-room-mic");
+      }
+    }
+
+    renderMicSeats(latestSeatsData);
+  };
+  roomSeatsRef.on("value", roomSeatsHandler, (err) => console.warn("Room seats error:", err.message));
+}
+
+function listenToRoomSeatStates(roomId) {
+  roomSeatStatesRef = getRoomDb().ref(`rooms/${roomId}/seatStates`);
+  roomSeatStatesHandler = async (snap) => {
+    latestSeatStates = snap.val() || {};
+    if (currentSeatIndex !== -1 && latestSeatStates[currentSeatIndex]?.muted && !isMicMuted) {
+      isMicMuted = true;
+      if (localAudioTrack) {
+        try { await localAudioTrack.setEnabled(false); } catch (e) {}
+      }
+      const micBtn = document.getElementById("btn-room-mic");
+      if (micBtn) micBtn.innerText = "🔇";
+    }
+    renderMicSeats(latestSeatsData);
+  };
+  roomSeatStatesRef.on("value", roomSeatStatesHandler, (err) => console.warn("Seat states error:", err.message));
 }
 
 function renderMicSeats(seatsData) {
@@ -115,342 +305,507 @@ function renderMicSeats(seatsData) {
   if (!grid) return;
   grid.className = "seat-grid-container seats-" + currentSeatCount;
   grid.innerHTML = "";
-  const user = firebase.auth().currentUser;
-  const isOwner = user && user.uid === currentRoomOwnerUid;
+
+  const user = getRoomAuth().currentUser;
+  const isOwner = Boolean(user && user.uid === currentRoomOwnerUid);
 
   for (let i = 0; i < currentSeatCount; i++) {
     const occ = seatsData[i];
+    const st = latestSeatStates[i] || {};
     const seatEl = document.createElement("div");
     seatEl.className = "mic-seat" + (occ ? " occupied" : "");
 
+    const avatarDiv = document.createElement("div");
+    avatarDiv.className = "seat-avatar";
+
+    const nameDiv = document.createElement("div");
+    nameDiv.className = "seat-name";
+
     if (occ) {
+      if (occ.avatar) {
+        const img = document.createElement("img");
+        img.src = occ.avatar;
+        img.alt = occ.name || "User";
+        img.style.cssText = "width:100%;height:100%;border-radius:50%;object-fit:cover;";
+        avatarDiv.appendChild(img);
+      } else {
+        const span = document.createElement("span");
+        span.textContent = (occ.name || "U")[0].toUpperCase();
+        avatarDiv.appendChild(span);
+      }
       const houseTag = occ.uid === currentRoomOwnerUid ? "🏠 " : "";
-      seatEl.innerHTML = `<div class="seat-avatar"><span>${(occ.name || "U")[0].toUpperCase()}</span></div><div class="seat-name">${houseTag}${occ.name || "User"}</div>`;
+      const muteTag = (occ.muted || st.muted) ? " 🔇" : "";
+      nameDiv.textContent = `${houseTag}${occ.name || "User"}${muteTag}`;
+
       seatEl.onclick = () => {
-        if (isOwner && occ.uid !== user.uid) {
-          selectedSeatIndex = i;
-          selectedTargetUser = occ;
+        selectedSeatIndex = i;
+        selectedTargetUser = occ;
+        if (isOwner) {
           openSeatActionModal(i, true);
+        } else if (user && occ.uid === user.uid) {
+          if (confirm("Turun dari kursi mic ini?")) leaveMicSeat();
         } else {
           openUserProfilePopup(occ);
         }
       };
     } else {
-      seatEl.innerHTML = `<div class="seat-avatar"><span>+</span></div><div class="seat-name">No. ${i + 1}</div>`;
+      const iconSpan = document.createElement("span");
+      if (st.blocked) iconSpan.textContent = "⛔";
+      else if (st.locked) iconSpan.textContent = "🔒";
+      else iconSpan.textContent = "+";
+      avatarDiv.appendChild(iconSpan);
+
+      nameDiv.textContent = st.blocked ? "Ditutup" : st.locked ? "Terkunci" : `No. ${i + 1}`;
       seatEl.onclick = () => {
+        selectedSeatIndex = i;
         if (isOwner) {
-          selectedSeatIndex = i;
           openSeatActionModal(i, false);
+        } else if (st.blocked) {
+          alert("Kursi ini sedang ditutup oleh pemilik room.");
+        } else if (st.locked) {
+          alert("Kursi ini sedang dikunci oleh pemilik room.");
+        } else if (currentMicMode !== "free") {
+          alert("Mode mic saat ini memerlukan izin pemilik room.");
         } else {
           takeMicSeat(i);
         }
       };
     }
+
+    seatEl.appendChild(avatarDiv);
+    seatEl.appendChild(nameDiv);
     grid.appendChild(seatEl);
   }
 }
 
 function openSeatActionModal(idx, occupied) {
-  document.getElementById("seat-action-title").textContent = "Kursi No. " + (idx + 1);
-  document.getElementById("btn-seat-kick-mic").classList.toggle("hidden", !occupied);
-  document.getElementById("seat-action-modal").classList.remove("hidden");
+  const titleEl = document.getElementById("seat-action-title");
+  if (titleEl) titleEl.textContent = "Kursi No. " + (idx + 1);
+  document.getElementById("btn-seat-kick-mic")?.classList.toggle("hidden", !occupied);
+  showRoomEl("seat-action-modal");
 }
 
 window.ownerSeatAction = async function(act) {
-  document.getElementById("seat-action-modal")?.classList.add("hidden");
-  if (act === "sit") return takeMicSeat(selectedSeatIndex);
-  if (act === "kick") {
-    await firebase.database().ref(`rooms/${currentRoomId}/seats/${selectedSeatIndex}`).remove();
-    return;
+  hideRoomEl("seat-action-modal");
+  if (!currentRoomId || selectedSeatIndex < 0) return;
+
+  const idx = selectedSeatIndex;
+  const occ = latestSeatsData[idx];
+  const st = latestSeatStates[idx] || {};
+  const user = getRoomAuth().currentUser;
+
+  try {
+    if (act === "sit") {
+      await takeMicSeat(idx);
+      return;
+    }
+    if (act === "kick") {
+      if (occ && user && occ.uid === user.uid) {
+        await leaveMicSeat();
+      } else {
+        await getRoomDb().ref(`rooms/${currentRoomId}/seats/${idx}`).remove();
+      }
+      return;
+    }
+    if (act === "lock") {
+      await getRoomDb().ref(`rooms/${currentRoomId}/seatStates/${idx}/locked`).set(!st.locked);
+      return;
+    }
+    if (act === "block") {
+      const nextBlocked = !st.blocked;
+      await getRoomDb().ref(`rooms/${currentRoomId}/seatStates/${idx}/blocked`).set(nextBlocked);
+      if (nextBlocked && occ) {
+        await getRoomDb().ref(`rooms/${currentRoomId}/seats/${idx}`).remove();
+      }
+      return;
+    }
+    if (act === "mute") {
+      const nextMuted = !st.muted;
+      await getRoomDb().ref(`rooms/${currentRoomId}/seatStates/${idx}/muted`).set(nextMuted);
+      if (occ) {
+        await getRoomDb().ref(`rooms/${currentRoomId}/seats/${idx}/muted`).set(nextMuted);
+      }
+      return;
+    }
+    if (act === "invite") {
+      await sendSystemRoomChat(currentRoomId, `mengundang pendengar naik ke Kursi No. ${idx + 1}.`);
+    }
+  } catch (err) {
+    alert("Aksi kursi gagal: " + err.message);
   }
-  alert("Aksi kursi: " + act.toUpperCase());
 };
 
-async function takeMicSeat(seatIndex) {
-  const user = firebase.auth().currentUser;
-  if (!user || !currentRoomId) return;
-  if (!isAgoraJoined) return alert("Sedang menyambungkan suara ke ruangan, coba 2 detik lagi...");
+function cleanupLocalMicTrack() {
+  if (localAudioTrack) {
+    try { localAudioTrack.stop(); localAudioTrack.close(); } catch (e) {}
+    localAudioTrack = null;
+  }
+  if (rtcClient && isAgoraJoined) {
+    rtcClient.unpublish().catch(() => {});
+    rtcClient.setClientRole("audience").catch(() => {});
+  }
+}
 
-  if (currentSeatIndex !== -1) await leaveMicSeat();
+async function takeMicSeat(seatIndex) {
+  const user = getRoomAuth().currentUser;
+  if (!user || !currentRoomId) return;
+
+  if (currentSeatIndex !== -1 && currentSeatIndex !== seatIndex) {
+    await leaveMicSeat();
+  }
+
   try {
-    await rtcClient.setClientRole("host");
-    localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: "speech_low_latency" });
-    await rtcClient.publish([localAudioTrack]);
-    const p = (await firebase.database().ref(`users/${user.uid}`).once("value")).val() || {};
-    const name = p.nickname || p.username || (user.email ? user.email.split("@")[0] : "User");
-    await firebase.database().ref(`rooms/${currentRoomId}/seats/${seatIndex}`).set({ uid: user.uid, name, muted: false, joinedAt: Date.now() });
+    const p = await getCurrentRoomUserProfile(user.uid);
+    const isSeatMuted = Boolean(latestSeatStates[seatIndex]?.muted);
+
+    await getRoomDb().ref(`rooms/${currentRoomId}/seats/${seatIndex}`).set({
+      uid: user.uid,
+      pantalkId: p.pantalkId,
+      name: p.name,
+      avatar: p.avatar,
+      muted: isSeatMuted,
+      joinedAt: Date.now()
+    });
+
     currentSeatIndex = seatIndex;
-    isMicMuted = false;
+    isMicMuted = isSeatMuted;
+
     const micBtn = document.getElementById("btn-room-mic");
-    micBtn.classList.remove("hidden");
-    micBtn.innerText = "🎙️";
+    if (micBtn) {
+      micBtn.classList.remove("hidden");
+      micBtn.innerText = isMicMuted ? "🔇" : "🎙️";
+    }
+
+    if (rtcClient && isAgoraJoined && window.AgoraRTC) {
+      try {
+        await rtcClient.setClientRole("host");
+        localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: "speech_low_latency" });
+        if (isMicMuted) await localAudioTrack.setEnabled(false);
+        await rtcClient.publish([localAudioTrack]);
+      } catch (audioErr) {
+        console.warn("Mikrofon Agora belum aktif:", audioErr.message);
+      }
+    } else {
+      console.warn("Agora belum terhubung (periksa Token Server) — kursi tetap sinkron di Firebase.");
+    }
   } catch (err) {
-    alert("Gagal mengaktifkan mikrofon: " + err.message);
+    alert("Gagal naik ke kursi mic: " + err.message);
   }
 }
 
 async function leaveMicSeat() {
-  if (localAudioTrack) { localAudioTrack.stop(); localAudioTrack.close(); localAudioTrack = null; }
-  if (rtcClient && isAgoraJoined) { try { await rtcClient.unpublish(); await rtcClient.setClientRole("audience"); } catch (e) {} }
-  if (currentRoomId && currentSeatIndex !== -1) await firebase.database().ref(`rooms/${currentRoomId}/seats/${currentSeatIndex}`).remove();
+  cleanupLocalMicTrack();
+  const seatToClear = currentSeatIndex;
   currentSeatIndex = -1;
-  document.getElementById("btn-room-mic")?.classList.add("hidden");
+  isMicMuted = false;
+  hideRoomEl("btn-room-mic");
+
+  if (currentRoomId && seatToClear !== -1) {
+    try {
+      await getRoomDb().ref(`rooms/${currentRoomId}/seats/${seatToClear}`).remove();
+    } catch (e) {}
+  }
 }
 
 window.toggleRoomMic = async function() {
-  if (!localAudioTrack || currentSeatIndex === -1) return;
+  if (currentSeatIndex === -1 || !currentRoomId) return;
+  if (!isMicMuted && latestSeatStates[currentSeatIndex]?.muted) {
+    alert("Mikrofon pada kursi ini sedang di-mute oleh pemilik room.");
+    return;
+  }
   isMicMuted = !isMicMuted;
-  await localAudioTrack.setEnabled(!isMicMuted);
-  document.getElementById("btn-room-mic").innerText = isMicMuted ? "🔇" : "🎙️";
+  if (localAudioTrack) {
+    try { await localAudioTrack.setEnabled(!isMicMuted); } catch (e) {}
+  }
+  const micBtn = document.getElementById("btn-room-mic");
+  if (micBtn) micBtn.innerText = isMicMuted ? "🔇" : "🎙️";
+  try {
+    await getRoomDb().ref(`rooms/${currentRoomId}/seats/${currentSeatIndex}/muted`).set(isMicMuted);
+  } catch (e) {}
 };
 
 window.toggleRoomSpeaker = function() {
   isSpeakerMuted = !isSpeakerMuted;
-  document.getElementById("btn-room-speaker").innerText = isSpeakerMuted ? "🔇" : "🔊";
+  const spkBtn = document.getElementById("btn-room-speaker");
+  if (spkBtn) spkBtn.innerText = isSpeakerMuted ? "🔇" : "🔊";
+
+  if (rtcClient && Array.isArray(rtcClient.remoteUsers)) {
+    rtcClient.remoteUsers.forEach((u) => {
+      if (u.audioTrack) {
+        try {
+          if (isSpeakerMuted) u.audioTrack.stop();
+          else u.audioTrack.play();
+        } catch (e) {}
+      }
+    });
+  }
 };
 
 // POPUP PROFIL USER LAIN
 window.openUserProfilePopup = function(u) {
   selectedTargetUser = u;
-  document.getElementById("uc-name").textContent = u.name || "User";
-  document.getElementById("uc-id").textContent = "ID: " + (u.pantalkId || "100001");
-  document.getElementById("uc-warn-menu").classList.add("hidden");
-  document.getElementById("uc-more-menu").classList.add("hidden");
-  document.getElementById("user-profile-popup").classList.remove("hidden");
+  const avatarEl = document.getElementById("uc-avatar");
+  if (avatarEl) avatarEl.src = u.avatar || DEFAULT_AVATAR;
+  const nameEl = document.getElementById("uc-name");
+  if (nameEl) nameEl.textContent = u.name || "User";
+  const idEl = document.getElementById("uc-id");
+  if (idEl) idEl.textContent = "ID: " + (u.pantalkId || "100001");
+  hideRoomEl("uc-warn-menu");
+  hideRoomEl("uc-more-menu");
+  showRoomEl("user-profile-popup");
 };
+
 window.tagUserInChat = function() {
   const input = document.getElementById("room-chat-input");
   if (input && selectedTargetUser) input.value = `@${selectedTargetUser.name} ` + input.value;
-  document.getElementById("user-profile-popup").classList.add("hidden");
+  hideRoomEl("user-profile-popup");
 };
-window.toggleWarnMenu = () => document.getElementById("uc-warn-menu").classList.toggle("hidden");
-window.toggleMoreMenu = () => document.getElementById("uc-more-menu").classList.toggle("hidden");
-window.moderateRoomUser = (act) => { alert(act === "ban" ? "User di-banned dari room ini." : "User di-kick."); document.getElementById("user-profile-popup").classList.add("hidden"); };
-window.moreUserAction = (act) => { alert("Berhasil: " + act); document.getElementById("user-profile-popup").classList.add("hidden"); };
 
-// HEADER MODALS
-window.openRoomExitModal = () => document.getElementById("room-exit-modal").classList.remove("hidden");
-window.openRoomShareModal = () => document.getElementById("room-share-modal").classList.remove("hidden");
-window.openRoomSettingsModal = () => document.getElementById("room-settings-modal").classList.remove("hidden");
+window.toggleWarnMenu = () => document.getElementById("uc-warn-menu")?.classList.toggle("hidden");
+window.toggleMoreMenu = () => document.getElementById("uc-more-menu")?.classList.toggle("hidden");
+
+window.moderateRoomUser = async (act) => {
+  hideRoomEl("user-profile-popup");
+  if (!currentRoomId || !selectedTargetUser) return;
+  if (act === "kick" || act === "ban") {
+    const entry = Object.entries(latestSeatsData).find(([, v]) => v && v.uid === selectedTargetUser.uid);
+    if (entry) {
+      try { await getRoomDb().ref(`rooms/${currentRoomId}/seats/${entry[0]}`).remove(); } catch (e) {}
+    }
+    alert(act === "ban" ? "User di-banned dari room ini." : "User diturunkan dari kursi.");
+  }
+};
+
+window.moreUserAction = (act) => {
+  alert("Berhasil: " + act);
+  hideRoomEl("user-profile-popup");
+};
+
+// HEADER MODALS & PENGATURAN ROOM
+window.openRoomExitModal = () => showRoomEl("room-exit-modal");
+window.openRoomShareModal = () => showRoomEl("room-share-modal");
+
+window.openRoomSettingsModal = () => {
+  const nameInput = document.getElementById("setting-room-name");
+  if (nameInput) nameInput.value = document.getElementById("active-room-title")?.innerText || "";
+  highlightSettingsButtons();
+  showRoomEl("room-settings-modal");
+};
+
+function highlightSettingsButtons() {
+  const modal = document.getElementById("room-settings-modal");
+  if (!modal) return;
+  modal.querySelectorAll(".seg-btn").forEach((btn) => {
+    const attr = btn.getAttribute("onclick") || "";
+    if (attr.includes("setRoomSeatCount(")) {
+      btn.classList.toggle("active", attr.includes(`(${currentSeatCount})`));
+    } else if (attr.includes("setRoomMicMode(")) {
+      btn.classList.toggle("active", attr.includes(`('${currentMicMode}')`));
+    }
+  });
+}
+
 window.shareRoomLink = (t) => {
   const url = window.location.href;
   if (t === "copy") navigator.clipboard?.writeText(url);
+  else if (t === "wa") window.open(`https://wa.me/?text=${encodeURIComponent(url)}`, "_blank");
+  else if (t === "fb") window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, "_blank");
   alert("Tautan ruangan disiapkan untuk: " + t.toUpperCase());
-  document.getElementById("room-share-modal").classList.add("hidden");
-};
-window.setRoomSeatCount = (n) => { currentSeatCount = n; renderMicSeats({}); };
-window.setRoomMicMode = (m) => alert("Mode Mic diubah ke: " + m.toUpperCase());
-window.addRoomAdminById = () => alert("Admin ditambahkan untuk ID: " + document.getElementById("setting-admin-id").value);
-window.saveRoomSettings = () => {
-  const newName = document.getElementById("setting-room-name").value.trim();
-  if (newName) document.getElementById("active-room-title").innerText = newName;
-  document.getElementById("room-settings-modal").classList.add("hidden");
+  hideRoomEl("room-share-modal");
 };
 
-// CHAT ROOM
-document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("room-chat-form")?.addEventListener("submit", async (e) => {
+window.setRoomSeatCount = (n) => {
+  const count = Number(n);
+  if (![8, 12, 20].includes(count)) return;
+  currentSeatCount = count;
+  highlightSettingsButtons();
+  renderMicSeats(latestSeatsData);
+};
+
+window.setRoomMicMode = (m) => {
+  currentMicMode = m;
+  highlightSettingsButtons();
+};
+
+window.addRoomAdminById = () => {
+  const val = (document.getElementById("setting-admin-id")?.value || "").trim();
+  if (!val) return alert("Masukkan ID user terlebih dahulu.");
+  alert("Admin ditambahkan untuk ID: " + val);
+};
+
+window.saveRoomSettings = async () => {
+  const newName = (document.getElementById("setting-room-name")?.value || "").trim();
+  if (newName) {
+    const titleEl = document.getElementById("active-room-title");
+    if (titleEl) titleEl.innerText = newName;
+  }
+  if (currentRoomId) {
+    try {
+      const updates = {
+        seatCount: currentSeatCount,
+        micMode: currentMicMode,
+        updatedAt: Date.now()
+      };
+      if (newName) updates.title = newName;
+      await getRoomDb().ref(`rooms/${currentRoomId}/info`).update(updates);
+    } catch (err) {
+      alert("Gagal menyimpan pengaturan room: " + err.message);
+    }
+  }
+  hideRoomEl("room-settings-modal");
+};
+
+// CHAT ROOM (XSS-Safe)
+function bindRoomChatForm() {
+  const form = document.getElementById("room-chat-form");
+  if (!form || form.dataset.bound === "1") return;
+  form.dataset.bound = "1";
+
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const input = document.getElementById("room-chat-input");
-    const user = firebase.auth().currentUser;
-    if (!input.value.trim() || !user || !currentRoomId) return;
-    const text = input.value.trim(); input.value = "";
-    const p = (await firebase.database().ref(`users/${user.uid}`).once("value")).val() || {};
-    await firebase.database().ref(`rooms/${currentRoomId}/messages`).push({ sender: p.nickname || "User", text, timestamp: Date.now() });
+    const user = getRoomAuth().currentUser;
+    const text = (input?.value || "").trim();
+    if (!text || !user || !currentRoomId) return;
+
+    input.value = "";
+    try {
+      const p = await getCurrentRoomUserProfile(user.uid);
+      await getRoomDb().ref(`rooms/${currentRoomId}/messages`).push({
+        sender: p.name,
+        text,
+        timestamp: Date.now()
+      });
+    } catch (err) {
+      console.warn("Gagal mengirim pesan room:", err.message);
+    }
   });
-});
+}
+
 function listenToRoomChat(roomId) {
   const box = document.getElementById("room-chat-box");
-  roomChatListener = firebase.database().ref(`rooms/${roomId}/messages`).limitToLast(40).on("value", (snap) => {
-    if (!box) return; box.innerHTML = "";
-    snap.forEach(c => {
-      const m = c.val();
+  roomChatRef = getRoomDb().ref(`rooms/${roomId}/messages`).limitToLast(40);
+  roomChatHandler = (snap) => {
+    if (!box) return;
+    box.innerHTML = "";
+    snap.forEach((c) => {
+      const m = c.val() || {};
       const div = document.createElement("div");
-      div.style.cssText = m.isGift ? "background:rgba(245,158,11,0.18);border:1px solid #f59e0b;padding:5px 9px;border-radius:8px;margin-bottom:5px;color:#fde68a;font-size:12px;" : "margin-bottom:5px;font-size:12.5px;";
-      div.innerHTML = `<b>${m.sender}:</b> ${m.text}`;
+      div.style.cssText = m.isSystem
+        ? "margin-bottom:5px;font-size:12px;color:#94a3b8;font-style:italic;"
+        : "margin-bottom:5px;font-size:12.5px;";
+      const senderEl = document.createElement("b");
+      senderEl.textContent = (m.sender || "User") + ": ";
+      div.appendChild(senderEl);
+      div.appendChild(document.createTextNode(String(m.text || "")));
       box.appendChild(div);
     });
     box.scrollTop = box.scrollHeight;
-  });
-}
-async function sendSystemRoomChat(roomId, text) {
-  const user = firebase.auth().currentUser;
-  if (!user) return;
-  await firebase.database().ref(`rooms/${roomId}/messages`).push({ sender: "Sistem", text: `${user.displayName || "User"} ${text}`, timestamp: Date.now() });
+  };
+  roomChatRef.on("value", roomChatHandler, (err) => console.warn("Room chat error:", err.message));
 }
 
-// GIFT 6x2 & COMBO DINAMIS
+async function sendSystemRoomChat(roomId, text) {
+  const user = getRoomAuth().currentUser;
+  if (!user || !roomId) return;
+  try {
+    const p = await getCurrentRoomUserProfile(user.uid);
+    await getRoomDb().ref(`rooms/${roomId}/messages`).push({
+      sender: "Sistem",
+      text: `${p.name} ${text}`,
+      isSystem: true,
+      timestamp: Date.now()
+    });
+  } catch (e) {}
+}
+
+// GIFT & COMBO (Dikosongkan sementara)
 window.openGiftDrawer = function() {
-  if (typeof closeAllSheets === "function") closeAllSheets();
+  safeCloseSheets();
   renderGiftGrid6x2();
   renderComboDropdown();
-  document.getElementById("gift-drawer")?.classList.remove("hidden");
+  showRoomEl("gift-drawer");
 };
+
 window.switchGiftCategory = function(cat, btn) {
   currentGiftCategory = cat;
   currentComboVal = 1;
-  document.getElementById("btn-combo-select").textContent = "x1 ▾";
-  document.querySelectorAll(".gift-cat-tab").forEach(b => b.classList.remove("active"));
-  btn.classList.add("active");
+  document.querySelectorAll(".gift-cat-tab").forEach((b) => b.classList.remove("active"));
+  btn?.classList.add("active");
   renderGiftGrid6x2();
   renderComboDropdown();
 };
+
 function renderGiftGrid6x2() {
   const grid = document.getElementById("gift-grid-6x2");
-  if (!grid) return;
-  const emojis = ["🌹","💖","💎","👑","🏎️","🐉","🎀","🦋","🔥","🚀","🎂","🏆"];
-  const prices = [100,200,500,1000,2500,5000,10000,15000,20000,50000,75000,100000];
-  grid.innerHTML = emojis.map((em, i) => `<button type="button" class="gift-cell" onclick="sendComboGift('${em}', ${prices[i]})"><span class="ge">${em}</span><span class="gp">${prices[i]}</span></button>`).join("");
+  if (grid) grid.innerHTML = "";
 }
+
 function renderComboDropdown() {
-  const list = currentGiftCategory === "lucky" ? COMBO_LUCKY : COMBO_NORMAL;
   const dd = document.getElementById("combo-dropdown");
-  dd.innerHTML = list.map(v => `<button type="button" onclick="selectCombo(${v})">x${v}</button>`).join("");
+  if (dd) dd.innerHTML = "";
 }
-window.toggleComboMenu = () => document.getElementById("combo-dropdown").classList.toggle("hidden");
-window.selectCombo = (v) => { currentComboVal = v; document.getElementById("btn-combo-select").textContent = `x${v} ▾`; document.getElementById("combo-dropdown").classList.add("hidden"); };
-window.sendComboGift = async function(emoji, unitPrice) {
-  const total = unitPrice * currentComboVal;
-  if (!currentRoomId) return;
-  await firebase.database().ref(`rooms/${currentRoomId}/messages`).push({ sender: "Gift", text: `mengirim ${emoji} x${currentComboVal} (🪙 ${total.toLocaleString("id-ID")})`, isGift: true, timestamp: Date.now() });
-  closeAllSheets();
+
+window.toggleComboMenu = () => document.getElementById("combo-dropdown")?.classList.toggle("hidden");
+window.selectCombo = () => {};
+window.sendComboGift = function() {};
+
+// EXTRA BOX, AMPAO (Tanpa koin sementara) & GAME (Kosong sementara)
+window.openRoomExtraBox = () => { safeCloseSheets(); showRoomEl("extra-box-drawer"); };
+window.openRoomInboxNotice = () => alert("Pesan & Notifikasi DM dibuka.");
+
+window.openAmpaoModal = () => {
+  safeCloseSheets();
+  window.switchAmpaoType("normal");
+  showRoomEl("ampao-modal");
 };
 
-// EXTRA BOX, AMPAO & GAME
-window.openRoomExtraBox = () => { closeAllSheets(); document.getElementById("extra-box-drawer").classList.remove("hidden"); };
-window.openRoomInboxNotice = () => alert("Pesan & Notifikasi DM dibuka.");
-window.openAmpaoModal = () => { closeAllSheets(); switchAmpaoType("normal"); document.getElementById("ampao-modal").classList.remove("hidden"); };
 window.switchAmpaoType = function(type) {
   currentAmpaoType = type;
-  document.getElementById("ampao-tab-normal").classList.toggle("active", type === "normal");
-  document.getElementById("ampao-tab-global").classList.toggle("active", type === "global");
-  const amounts = type === "global" ? [5000000,10000000,20000000,50000000,70000000,100000000] : [50000,100000,500000,1000000,2000000];
-  document.getElementById("ampao-amount-grid").innerHTML = amounts.map((a,i)=>`<button type="button" class="chip-btn ${i===0?'active':''}" onclick="selectedAmpaoAmount=${a}">${(a/1000).toLocaleString("id-ID")}K</button>`).join("");
+  document.getElementById("ampao-tab-normal")?.classList.toggle("active", type === "normal");
+  document.getElementById("ampao-tab-global")?.classList.toggle("active", type === "global");
+  const amtGrid = document.getElementById("ampao-amount-grid");
+  if (amtGrid) amtGrid.innerHTML = "";
   const splitGrp = document.getElementById("ampao-split-group");
-  splitGrp.classList.toggle("hidden", type === "global");
-  if (type === "normal") {
-    document.getElementById("ampao-split-grid").innerHTML = [5,10,20,30,40,50,60].map((s,i)=>`<button type="button" class="chip-btn ${i===0?'active':''}" onclick="selectedAmpaoSplit=${s}">${s}</button>`).join("");
-  } else {
-    selectedAmpaoSplit = 60;
-  }
-};
-window.selectAmpaoTimer = (t, btn) => { selectedAmpaoTimer = t; btn.parentElement.querySelectorAll(".seg-btn").forEach(b=>b.classList.remove("active")); btn.classList.add("active"); };
-window.sendAmpaoNow = async () => {
-  await firebase.database().ref(`rooms/${currentRoomId}/messages`).push({ sender: "Ampao", text: `🧧 Ampao ${currentAmpaoType.toUpperCase()} 🪙 ${selectedAmpaoAmount.toLocaleString("id-ID")} dibagi ${selectedAmpaoSplit} (${selectedAmpaoTimer})!`, isGift: true, timestamp: Date.now() });
-  document.getElementById("ampao-modal").classList.add("hidden");
+  if (splitGrp) splitGrp.classList.toggle("hidden", type === "global");
+  const splitGrid = document.getElementById("ampao-split-grid");
+  if (splitGrid) splitGrid.innerHTML = "";
 };
 
-window.openGameDrawer = () => { closeAllSheets(); document.getElementById("game-drawer").classList.remove("hidden"); };
-window.launchMiniGame = (t, u) => { closeAllSheets(); document.getElementById("iframe-game-title").innerText = t; document.getElementById("mini-game-frame").src = u; document.getElementById("game-iframe-box").classList.remove("hidden"); };
-window.closeMiniGame = () => { document.getElementById("game-iframe-box").classList.add("hidden"); document.getElementById("mini-game-frame").src = "about:blank"; };
+window.selectAmpaoTimer = (t, btn) => {
+  selectedAmpaoTimer = t;
+  btn?.parentElement?.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
+  btn?.classList.add("active");
+};
 
-/* =========================================
-   FIX v9: FUNGSI DUDUK DI KURSI MIC (SEAT GRID)
-   ========================================= */
-(function () {
-  let _activeSeatIndex = 0;
+window.sendAmpaoNow = () => {
+  alert("Sistem koin / ampao belum diaktifkan.");
+  hideRoomEl("ampao-modal");
+};
 
-  // Pastikan fungsi renderSeatGrid lokal tersedia jika belum ada
-  window.renderLocalSeatGrid = function (totalSeats = 8) {
-    const grid = document.getElementById('seat-grid');
-    if (!grid) return;
+window.openGameDrawer = () => { safeCloseSheets(); showRoomEl("game-drawer"); };
+window.launchMiniGame = (title, url) => {
+  safeCloseSheets();
+  const tEl = document.getElementById("iframe-game-title");
+  if (tEl) tEl.innerText = title || "Mini-Game";
+  const frame = document.getElementById("mini-game-frame");
+  if (frame) frame.src = url || "about:blank";
+  showRoomEl("game-iframe-box");
+};
+window.closeMiniGame = () => {
+  hideRoomEl("game-iframe-box");
+  const frame = document.getElementById("mini-game-frame");
+  if (frame) frame.src = "about:blank";
+};
 
-    grid.className = `seat-grid-container seats-${totalSeats}`;
-    grid.innerHTML = '';
+function initVoiceRoomModule() {
+  bindRoomChatForm();
+  const grid = document.getElementById("seat-grid");
+  if (grid && grid.children.length === 0) renderMicSeats({});
+}
 
-    for (let i = 1; i <= totalSeats; i++) {
-      const seat = document.createElement('button');
-      seat.type = 'button';
-      seat.className = 'mic-seat-slot';
-      seat.dataset.seat = i;
-      seat.innerHTML = `
-        <div class="seat-circle-wrap" id="seat-avatar-${i}">
-          <span class="seat-mic-icon">🎙️</span>
-        </div>
-        <span class="seat-label" id="seat-label-${i}">No. ${i}</span>
-      `;
-      seat.addEventListener('click', () => window.handleSeatClick(i));
-      grid.appendChild(seat);
-    }
-  };
-
-  // Saat kursi mic diklik
-  window.handleSeatClick = function (seatNum) {
-    _activeSeatIndex = seatNum;
-    const titleEl = document.getElementById('seat-action-title');
-    if (titleEl) titleEl.textContent = `Kursi No. ${seatNum}`;
-
-    // Jika mode bebas / user ingin langsung duduk
-    const modal = document.getElementById('seat-action-modal');
-    if (modal) {
-      modal.classList.remove('hidden');
-    } else {
-      window.sitOnMicSeat(seatNum);
-    }
-  };
-
-  // Dudukkan user ke kursi pilihan & tampilkan tombol Mic
-  window.sitOnMicSeat = function (seatNum) {
-    const avatarWrap = document.getElementById(`seat-avatar-${seatNum}`);
-    const labelEl = document.getElementById(`seat-label-${seatNum}`);
-    if (!avatarWrap || !labelEl) return;
-
-    // Ambil data profil yang sedang login dari DOM
-    const userName =
-      document.getElementById('profile-page-name')?.textContent?.trim() || 'User';
-    const userAvatar =
-      document.getElementById('profile-page-avatar')?.getAttribute('src') ||
-      'assets/logo-pantalk.jpg';
-
-    // Kosongkan kursi lama jika user pindah kursi
-    document.querySelectorAll('.mic-seat-slot.is-me').forEach((el) => {
-      const oldIdx = el.dataset.seat;
-      const oldWrap = document.getElementById(`seat-avatar-${oldIdx}`);
-      const oldLabel = document.getElementById(`seat-label-${oldIdx}`);
-      if (oldWrap) oldWrap.innerHTML = `<span class="seat-mic-icon">🎙️</span>`;
-      if (oldLabel) oldLabel.textContent = `No. ${oldIdx}`;
-      el.classList.remove('is-me');
-    });
-
-    // Pasang foto & nama user di kursi yang dipilih
-    avatarWrap.innerHTML = `<img src="${userAvatar}" alt="${userName}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;border:2px solid #22c55e;" />`;
-    labelEl.textContent = userName;
-    avatarWrap.closest('.mic-seat-slot')?.classList.add('is-me');
-
-    // Munculkan tombol Mic di bilah kontrol bawah
-    document.getElementById('btn-room-mic')?.classList.remove('hidden');
-    document.getElementById('btn-seat-kick-mic')?.classList.remove('hidden');
-    document.getElementById('seat-action-modal')?.classList.add('hidden');
-  };
-
-  // Hubungkan tombol "Naik Sendiri" & "Turunkan Mic" di modal kursi
-  const _origOwnerSeatAction = window.ownerSeatAction;
-  window.ownerSeatAction = function (action) {
-    if (action === 'sit') {
-      window.sitOnMicSeat(_activeSeatIndex || 1);
-      return;
-    }
-    if (action === 'kick') {
-      const idx = _activeSeatIndex || 1;
-      const wrap = document.getElementById(`seat-avatar-${idx}`);
-      const lbl = document.getElementById(`seat-label-${idx}`);
-      if (wrap) wrap.innerHTML = `<span class="seat-mic-icon">🎙️</span>`;
-      if (lbl) lbl.textContent = `No. ${idx}`;
-      wrap?.closest('.mic-seat-slot')?.classList.remove('is-me');
-      document.getElementById('btn-room-mic')?.classList.add('hidden');
-      document.getElementById('seat-action-modal')?.classList.add('hidden');
-      return;
-    }
-    if (typeof _origOwnerSeatAction === 'function') {
-      _origOwnerSeatAction(action);
-    }
-  };
-
-  // Render awal otomatis jika #seat-grid masih kosong
-  document.addEventListener('DOMContentLoaded', () => {
-    const grid = document.getElementById('seat-grid');
-    if (grid && grid.children.length === 0) {
-      window.renderLocalSeatGrid(8);
-    }
-  });
-})();
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initVoiceRoomModule);
+} else {
+  initVoiceRoomModule();
+}
