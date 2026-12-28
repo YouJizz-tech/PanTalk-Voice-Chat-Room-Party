@@ -29,6 +29,24 @@ let activeUserProfile = null;
 let currentLobbyCategory = "popular";
 let lobbySearchQuery = "";
 
+// Referensi listener aktif agar tidak duplikat dan bersih saat logout
+let userCoinsRef = null;
+let userCoinsHandler = null;
+let userDiamondsRef = null;
+let userDiamondsHandler = null;
+let lobbyRoomsRef = null;
+let lobbyRoomsHandler = null;
+let cachedLobbyRooms = [];
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function getRecentRooms() {
   try { return JSON.parse(localStorage.getItem("pantalk_recent_rooms") || "[]"); } catch { return []; }
 }
@@ -91,52 +109,125 @@ async function bindDeviceToUser(uid) {
   return deviceId;
 }
 
+function stopActiveUserWallet() {
+  if (userCoinsRef && userCoinsHandler) {
+    userCoinsRef.off("value", userCoinsHandler);
+    userCoinsRef = null;
+    userCoinsHandler = null;
+  }
+  if (userDiamondsRef && userDiamondsHandler) {
+    userDiamondsRef.off("value", userDiamondsHandler);
+    userDiamondsRef = null;
+    userDiamondsHandler = null;
+  }
+}
+
+function listenActiveUserWallet(uid) {
+  if (!uid) return;
+  stopActiveUserWallet();
+
+  userCoinsRef = fbDb.ref("users/" + uid + "/coins");
+  userCoinsHandler = (snap) => {
+    const coins = Number(snap.val() || 0);
+    if (activeUserProfile) activeUserProfile.coins = coins;
+    if (typeof userProfile !== "undefined" && userProfile) userProfile.coins = coins;
+    const formatted = coins.toLocaleString("id-ID");
+
+    const walletCoin = document.getElementById("wallet-coin-balance");
+    if (walletCoin) walletCoin.textContent = formatted;
+    const giftCoin = document.getElementById("gift-coin-balance");
+    if (giftCoin) giftCoin.textContent = `🪙 ${formatted} +`;
+    const lobbyMeta = document.getElementById("lobby-meta");
+    if (lobbyMeta && activeUserProfile) {
+      lobbyMeta.textContent = `ID: ${activeUserProfile.pantalkId || "100001"} • 🪙 ${formatted}`;
+    }
+  };
+  userCoinsRef.on("value", userCoinsHandler, (err) => console.warn("Wallet coins error:", err.message));
+
+  userDiamondsRef = fbDb.ref("users/" + uid + "/diamonds");
+  userDiamondsHandler = (snap) => {
+    const diamonds = Number(snap.val() || 0);
+    if (activeUserProfile) activeUserProfile.diamonds = diamonds;
+    if (typeof userProfile !== "undefined" && userProfile) userProfile.diamonds = diamonds;
+
+    const walletDia = document.getElementById("wallet-diamond-balance");
+    if (walletDia) walletDia.textContent = diamonds.toLocaleString("id-ID");
+  };
+  userDiamondsRef.on("value", userDiamondsHandler, (err) => console.warn("Wallet diamonds error:", err.message));
+}
+
+function stopLobbyRoomsListener() {
+  if (lobbyRoomsRef && lobbyRoomsHandler) {
+    lobbyRoomsRef.off("value", lobbyRoomsHandler);
+    lobbyRoomsRef = null;
+    lobbyRoomsHandler = null;
+  }
+}
+
+function stopAllUserListeners() {
+  stopActiveUserWallet();
+  stopLobbyRoomsListener();
+  if (window.M2V_DB && typeof window.M2V_DB.stopAllWatchers === "function") {
+    window.M2V_DB.stopAllWatchers();
+  }
+}
+
 function initPanTalkApp() {
   if (isClonedOrSuspiciousApp()) showBlockedNotice();
 
-  document.getElementById("btn-google-open").onclick = () => {
+  document.getElementById("btn-google-open")?.addEventListener("click", () => {
     if (isClonedOrSuspiciousApp()) return showBlockedNotice();
-    if (!document.getElementById("agree-terms").checked) return alert("Setujui Ketentuan Layanan terlebih dahulu.");
-    document.getElementById("google-loading-modal").classList.remove("hidden");
+    if (!document.getElementById("agree-terms")?.checked) return alert("Setujui Ketentuan Layanan terlebih dahulu.");
+    document.getElementById("google-loading-modal")?.classList.remove("hidden");
     setTimeout(() => {
-      document.getElementById("google-loading-modal").classList.add("hidden");
+      document.getElementById("google-loading-modal")?.classList.add("hidden");
       renderInAppGoogleSheet();
-      document.getElementById("inapp-google-sheet").classList.remove("hidden");
+      document.getElementById("inapp-google-sheet")?.classList.remove("hidden");
     }, 1500);
-  };
+  });
 
-  document.getElementById("btn-close-google-sheet").onclick = () => document.getElementById("inapp-google-sheet").classList.add("hidden");
-  document.getElementById("btn-google-new-account").onclick = () => {
-    document.getElementById("inapp-google-sheet").classList.add("hidden");
+  document.getElementById("btn-close-google-sheet")?.addEventListener("click", () => {
+    document.getElementById("inapp-google-sheet")?.classList.add("hidden");
+  });
+  document.getElementById("btn-google-new-account")?.addEventListener("click", () => {
+    document.getElementById("inapp-google-sheet")?.classList.add("hidden");
     triggerGoogleSignIn();
-  };
+  });
 
-  document.getElementById("btn-facebook-login").onclick = () => {
+  document.getElementById("btn-facebook-login")?.addEventListener("click", () => {
     const provider = new firebase.auth.FacebookAuthProvider();
     fbAuth.signInWithPopup(provider).catch(err => alert(err.message));
-  };
+  });
 
-  document.getElementById("btn-show-phone").onclick = () => {
-    document.getElementById("login-methods-box").classList.add("hidden");
-    document.getElementById("phone-login-box").classList.remove("hidden");
-    if (!recaptchaVerifier) recaptchaVerifier = new firebase.auth.RecaptchaVerifier("recaptcha-container", { size: "invisible" });
-  };
-  document.getElementById("btn-back-login").onclick = () => {
-    document.getElementById("phone-login-box").classList.add("hidden");
-    document.getElementById("login-methods-box").classList.remove("hidden");
-  };
-  document.getElementById("btn-send-otp").onclick = () => {
-    const code = document.getElementById("country-code").value;
-    let num = document.getElementById("phone-number").value.trim().replace(/[^0-9]/g, "");
+  document.getElementById("btn-show-phone")?.addEventListener("click", () => {
+    document.getElementById("login-methods-box")?.classList.add("hidden");
+    document.getElementById("phone-login-box")?.classList.remove("hidden");
+    if (!recaptchaVerifier) {
+      recaptchaVerifier = new firebase.auth.RecaptchaVerifier("recaptcha-container", { size: "invisible" });
+    }
+  });
+  document.getElementById("btn-back-login")?.addEventListener("click", () => {
+    document.getElementById("phone-login-box")?.classList.add("hidden");
+    document.getElementById("login-methods-box")?.classList.remove("hidden");
+  });
+  document.getElementById("btn-send-otp")?.addEventListener("click", () => {
+    const code = document.getElementById("country-code")?.value || "+62";
+    let num = (document.getElementById("phone-number")?.value || "").trim().replace(/[^0-9]/g, "");
+    if (!num) return alert("Masukkan nomor telepon terlebih dahulu.");
     if (num.startsWith("0")) num = num.substring(1);
+    if (!recaptchaVerifier) {
+      recaptchaVerifier = new firebase.auth.RecaptchaVerifier("recaptcha-container", { size: "invisible" });
+    }
     fbAuth.signInWithPhoneNumber(code + num, recaptchaVerifier).then(res => {
       confirmationResult = res;
-      document.getElementById("otp-verify-group").classList.remove("hidden");
+      document.getElementById("otp-verify-group")?.classList.remove("hidden");
     }).catch(e => alert(e.message));
-  };
-  document.getElementById("btn-verify-otp").onclick = () => {
-    confirmationResult?.confirm(document.getElementById("otp-code").value.trim()).catch(e => alert(e.message));
-  };
+  });
+  document.getElementById("btn-verify-otp")?.addEventListener("click", () => {
+    const otp = (document.getElementById("otp-code")?.value || "").trim();
+    if (!otp) return alert("Masukkan kode OTP terlebih dahulu.");
+    confirmationResult?.confirm(otp).catch(e => alert(e.message));
+  });
 
   document.querySelectorAll(".srv-btn").forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang));
   document.querySelectorAll(".gender-btn").forEach(btn => btn.onclick = () => {
@@ -145,25 +236,47 @@ function initPanTalkApp() {
     selectedGender = btn.dataset.gender;
   });
 
-  document.getElementById("avatar-file").onchange = (e) => readImage(e.target.files[0], (d) => { selectedAvatarData = d; document.getElementById("preview-avatar").src = d; });
-  document.getElementById("create-room-photo-input").onchange = (e) => readImage(e.target.files[0], (d) => { createRoomPhotoData = d; document.getElementById("create-room-preview-photo").src = d; });
-  document.getElementById("edit-avatar-file").onchange = (e) => readImage(e.target.files[0], (d) => { editAvatarData = d; document.getElementById("edit-preview-avatar").src = d; });
+  document.getElementById("avatar-file")?.addEventListener("change", (e) => {
+    readImage(e.target.files[0], (d) => {
+      selectedAvatarData = d;
+      const el = document.getElementById("preview-avatar");
+      if (el) el.src = d;
+    });
+  });
+  document.getElementById("create-room-photo-input")?.addEventListener("change", (e) => {
+    readImage(e.target.files[0], (d) => {
+      createRoomPhotoData = d;
+      const el = document.getElementById("create-room-preview-photo");
+      if (el) el.src = d;
+    });
+  });
+  document.getElementById("edit-avatar-file")?.addEventListener("change", (e) => {
+    readImage(e.target.files[0], (d) => {
+      editAvatarData = d;
+      const el = document.getElementById("edit-preview-avatar");
+      if (el) el.src = d;
+    });
+  });
 
-  document.getElementById("btn-save-profile").onclick = async () => {
+  document.getElementById("btn-save-profile")?.addEventListener("click", async () => {
     const user = fbAuth.currentUser;
     if (!user) return;
-    const nickname = document.getElementById("input-nickname").value.trim();
+    const nickname = (document.getElementById("input-nickname")?.value || "").trim();
     if (!nickname) return alert("Nama panggilan wajib diisi.");
-    const deviceId = await bindDeviceToUser(user.uid);
-    const shortId = Math.floor(100000 + Math.random() * 900000);
-    const profileData = {
-      uid: user.uid, pantalkId: shortId, nickname, username: nickname, gender: selectedGender,
-      dob: `${dobState.year}-${String(dobState.month+1).padStart(2,"0")}-${String(dobState.day).padStart(2,"0")}`,
-      avatar: selectedAvatarData, coins: NEW_USER_BONUS_COINS, diamonds: 0, deviceId, createdAt: Date.now()
-    };
-    await fbDb.ref("users/" + user.uid).set(profileData);
-    enterLobby(profileData);
-  };
+    try {
+      const deviceId = await bindDeviceToUser(user.uid);
+      const shortId = Math.floor(100000 + Math.random() * 900000);
+      const profileData = {
+        uid: user.uid, pantalkId: shortId, nickname, username: nickname, gender: selectedGender,
+        dob: `${dobState.year}-${String(dobState.month+1).padStart(2,"0")}-${String(dobState.day).padStart(2,"0")}`,
+        avatar: selectedAvatarData, coins: NEW_USER_BONUS_COINS, diamonds: 0, deviceId, createdAt: Date.now()
+      };
+      await fbDb.ref("users/" + user.uid).set(profileData);
+      enterLobby(profileData);
+    } catch (err) {
+      alert("Gagal menyimpan profil: " + err.message);
+    }
+  });
 
   document.getElementById("btn-open-checkin")?.addEventListener("click", () => {
     renderCheckinGrid();
@@ -180,7 +293,7 @@ function initPanTalkApp() {
       document.getElementById("popular-only-header")?.classList.toggle("hidden", !isPop);
       document.getElementById("social-star-section")?.classList.toggle("hidden", !isPop);
       document.getElementById("room-list-grid-extra")?.classList.toggle("hidden", !isPop);
-      listenToLobbyRooms();
+      renderLobbyRooms();
     };
   });
 
@@ -190,66 +303,105 @@ function initPanTalkApp() {
   });
   document.getElementById("input-search-room")?.addEventListener("input", (e) => {
     lobbySearchQuery = e.target.value.trim().toLowerCase();
-    listenToLobbyRooms();
+    renderLobbyRooms();
   });
 
-  document.getElementById("btn-open-create-room").onclick = () => document.getElementById("create-room-modal").classList.remove("hidden");
-  document.getElementById("btn-cancel-create-room").onclick = () => document.getElementById("create-room-modal").classList.add("hidden");
-  document.getElementById("btn-confirm-create-room").onclick = async () => {
+  document.getElementById("btn-open-create-room")?.addEventListener("click", () => {
+    document.getElementById("create-room-modal")?.classList.remove("hidden");
+  });
+  document.getElementById("btn-cancel-create-room")?.addEventListener("click", () => {
+    document.getElementById("create-room-modal")?.classList.add("hidden");
+  });
+  document.getElementById("btn-confirm-create-room")?.addEventListener("click", async () => {
     const user = fbAuth.currentUser;
     if (!user || !activeUserProfile) return;
-    const title = document.getElementById("input-room-title").value.trim() || `Room ${activeUserProfile.nickname}`;
-    const region = document.getElementById("input-room-region").value;
+    const title = (document.getElementById("input-room-title")?.value || "").trim() || `Room ${activeUserProfile.nickname}`;
+    const region = document.getElementById("input-room-region")?.value || "ID";
     const roomId = "room-" + (activeUserProfile.pantalkId || user.uid.substring(0, 6));
     const roomInfo = {
       roomId, title, region, ownerUid: user.uid, ownerId: activeUserProfile.pantalkId,
       ownerName: activeUserProfile.nickname, ownerGender: activeUserProfile.gender || "male",
       photo: createRoomPhotoData || "assets/logo-pantalk.jpg", pushScore: 100, listenerCount: 1, updatedAt: Date.now()
     };
-    await fbDb.ref("rooms/" + roomId + "/info").set(roomInfo);
-    window.saveRecentRoom(roomInfo);
-    document.getElementById("create-room-modal").classList.add("hidden");
-    window.joinVoiceRoom(roomId, title, roomInfo.photo, user.uid, activeUserProfile.pantalkId);
-  };
-
-  document.getElementById("btn-cancel-edit-profile").onclick = () => document.getElementById("edit-profile-modal").classList.add("hidden");
-  document.getElementById("btn-confirm-edit-profile").onclick = async () => {
-    const user = fbAuth.currentUser;
-    const newName = document.getElementById("edit-input-nickname").value.trim();
-    if (!user || !newName) return;
-    const updates = { nickname: newName, username: newName };
-    if (editAvatarData) updates.avatar = editAvatarData;
-    await fbDb.ref("users/" + user.uid).update(updates);
-    Object.assign(activeUserProfile, updates);
-    enterLobby(activeUserProfile);
-    document.getElementById("edit-profile-modal").classList.add("hidden");
-  };
-
-  document.getElementById("btn-logout").onclick = () => fbAuth.signOut();
-
-  fbAuth.onAuthStateChanged(async (user) => {
-    if (!user) return switchScreen("auth-screen");
-    if (!(await validateSingleDevicePolicy(user.uid))) {
-      await fbAuth.signOut();
-      switchScreen("auth-screen");
-      return showBlockedNotice();
+    try {
+      await fbDb.ref("rooms/" + roomId + "/info").set(roomInfo);
+      window.saveRecentRoom(roomInfo);
+      document.getElementById("create-room-modal")?.classList.add("hidden");
+      window.joinVoiceRoom(roomId, title, roomInfo.photo, user.uid, activeUserProfile.pantalkId);
+    } catch (err) {
+      alert("Gagal membuat room: " + err.message);
     }
-    hideBlockedNotice();
-    if (user.email) saveGoogleAccountHistory(user);
-    const snap = await fbDb.ref("users/" + user.uid).once("value");
-    if (snap.exists() && (snap.val().nickname || snap.val().username)) {
-      await bindDeviceToUser(user.uid);
-      return enterLobby(snap.val());
-    }
-    document.getElementById("input-nickname").value = user.displayName || "";
-    if (user.photoURL) { selectedAvatarData = user.photoURL; document.getElementById("preview-avatar").src = user.photoURL; }
-    renderDobWheels();
-    switchScreen("onboarding-screen");
   });
 
-  renderDobWheels();
+  document.getElementById("btn-cancel-edit-profile")?.addEventListener("click", () => {
+    document.getElementById("edit-profile-modal")?.classList.add("hidden");
+  });
+  document.getElementById("btn-confirm-edit-profile")?.addEventListener("click", async () => {
+    const user = fbAuth.currentUser;
+    const newName = (document.getElementById("edit-input-nickname")?.value || "").trim();
+    if (!user || !newName) return;
+    try {
+      const updates = { nickname: newName, username: newName };
+      if (editAvatarData) updates.avatar = editAvatarData;
+      await fbDb.ref("users/" + user.uid).update(updates);
+      Object.assign(activeUserProfile, updates);
+      enterLobby(activeUserProfile);
+      document.getElementById("edit-profile-modal")?.classList.add("hidden");
+    } catch (err) {
+      alert("Gagal memperbarui profil: " + err.message);
+    }
+  });
+
+  document.getElementById("input-exchange-diamond")?.addEventListener("input", (e) => {
+    const val = Math.max(0, Number(e.target.value || 0));
+    const netCoins = Math.floor(val * 0.55);
+    const previewEl = document.getElementById("exchange-preview");
+    if (previewEl) {
+      previewEl.textContent = `Diterima: ${netCoins.toLocaleString("id-ID")} Koin (potongan 45%)`;
+    }
+  });
+
+  document.getElementById("btn-logout")?.addEventListener("click", () => {
+    stopAllUserListeners();
+    fbAuth.signOut();
+  });
+
+  fbAuth.onAuthStateChanged(async (user) => {
+    if (!user) {
+      stopAllUserListeners();
+      activeUserProfile = null;
+      return switchScreen("auth-screen");
+    }
+    try {
+      if (!(await validateSingleDevicePolicy(user.uid))) {
+        stopAllUserListeners();
+        await fbAuth.signOut();
+        switchScreen("auth-screen");
+        return showBlockedNotice();
+      }
+      hideBlockedNotice();
+      if (user.email) saveGoogleAccountHistory(user);
+      const snap = await fbDb.ref("users/" + user.uid).once("value");
+      if (snap.exists() && (snap.val().nickname || snap.val().username)) {
+        await bindDeviceToUser(user.uid);
+        return enterLobby(snap.val());
+      }
+      const nickInput = document.getElementById("input-nickname");
+      if (nickInput) nickInput.value = user.displayName || "";
+      if (user.photoURL) {
+        selectedAvatarData = user.photoURL;
+        const prev = document.getElementById("preview-avatar");
+        if (prev) prev.src = user.photoURL;
+      }
+      renderDobWheels();
+      switchScreen("onboarding-screen");
+    } catch (err) {
+      console.error("Auth check error:", err);
+      alert("Gagal memuat data akun: " + err.message);
+    }
+  });
+    renderDobWheels();
   detectRegionByIP();
-  listenToLobbyRooms();
 }
 
 function readImage(file, cb) {
@@ -286,20 +438,25 @@ window.openMyPersonalRoom = function() {
 window.openEditProfileModal = function() {
   if (!activeUserProfile) return;
   editAvatarData = null;
-  document.getElementById("edit-preview-avatar").src = activeUserProfile.avatar || "assets/logo-pantalk.jpg";
-  document.getElementById("edit-input-nickname").value = activeUserProfile.nickname || "";
-  document.getElementById("edit-profile-modal").classList.remove("hidden");
+  const prev = document.getElementById("edit-preview-avatar");
+  if (prev) prev.src = activeUserProfile.avatar || "assets/logo-pantalk.jpg";
+  const inp = document.getElementById("edit-input-nickname");
+  if (inp) inp.value = activeUserProfile.nickname || "";
+  document.getElementById("edit-profile-modal")?.classList.remove("hidden");
 };
 
 window.openRankingModal = function(type) {
   const titles = { contribution: "🏆 Peringkat Kontribusi", charm: "💖 Peringkat Pesona", game: "🎮 Peringkat Ruang" };
-  document.getElementById("ranking-modal-title").textContent = titles[type] || titles.contribution;
+  const titleEl = document.getElementById("ranking-modal-title");
+  if (titleEl) titleEl.textContent = titles[type] || titles.contribution;
   const rows = document.getElementById("ranking-list-rows");
-  rows.innerHTML = "";
-  for (let i = 4; i <= 15; i++) {
-    rows.innerHTML += `<div style="padding:7px 4px;border-bottom:1px solid rgba(255,255,255,0.08);">#${i} — User PanTalk ${i}</div>`;
+  if (rows) {
+    rows.innerHTML = "";
+    for (let i = 4; i <= 15; i++) {
+      rows.innerHTML += `<div style="padding:7px 4px;border-bottom:1px solid rgba(255,255,255,0.08);">#${i} — User PanTalk ${i}</div>`;
+    }
   }
-  document.getElementById("ranking-modal").classList.remove("hidden");
+  document.getElementById("ranking-modal")?.classList.remove("hidden");
 };
 
 window.closeAllSheets = function() {
@@ -313,18 +470,19 @@ function buildRoomCardV8(info, topLabel = "") {
   card.className = "room-card-v8";
   const flag = REGION_FLAGS[info.region] || "🇮🇩";
   const isFemale = info.ownerGender === "female";
+  const safePhoto = String(info.photo || "assets/theme-default.jpg").replace(/'/g, "%27");
   card.innerHTML = `
-    <div class="room-cover-v8" style="background-image:url('${info.photo || "assets/theme-default.jpg"}')">
-      ${topLabel ? `<span class="room-top-badge-v8">${topLabel}</span>` : ""}
-      <span class="room-count-badge-v8">ılı ${info.listenerCount || 0}</span>
+    <div class="room-cover-v8" style="background-image:url('${safePhoto}')">
+      ${topLabel ? `<span class="room-top-badge-v8">${escapeHtml(topLabel)}</span>` : ""}
+      <span class="room-count-badge-v8">ılı ${Number(info.listenerCount || 0)}</span>
       <div class="room-bottom-overlay-v8">
         <span>${flag}</span>
-        <span>${info.title || "Room"}</span>
+        <span>${escapeHtml(info.title || "Room")}</span>
       </div>
     </div>
     <div class="room-host-row-v8">
       <span class="gender-dot-v8 ${isFemale ? "female" : "male"}">${isFemale ? "♀" : "♂"}</span>
-      <span>${info.ownerName || "Host"}</span>
+      <span>${escapeHtml(info.ownerName || "Host")}</span>
     </div>
   `;
   card.onclick = () => {
@@ -334,14 +492,16 @@ function buildRoomCardV8(info, topLabel = "") {
   return card;
 }
 
-function listenToLobbyRooms() {
+function renderLobbyRooms() {
   const grid = document.getElementById("room-list-grid");
   const extra = document.getElementById("room-list-grid-extra");
   if (!grid) return;
 
+  grid.innerHTML = "";
+  if (extra) extra.innerHTML = "";
+
   if (currentLobbyCategory === "recent") {
-    grid.innerHTML = "";
-    const recent = getRecentRooms().filter(r => !lobbySearchQuery || (r.title || "").toLowerCase().includes(lobbySearchQuery));
+    const recent = getRecentRooms().filter(r => !lobbySearchQuery || (r.title || "").toLowerCase().includes(lobbySearchQuery) || String(r.ownerId || "").includes(lobbySearchQuery));
     if (!recent.length) {
       grid.innerHTML = `<div style="grid-column:span 2;text-align:center;color:#94a3b8;padding:30px 10px;font-size:13px;">Belum ada riwayat ruangan yang dikunjungi.</div>`;
       return;
@@ -351,8 +511,7 @@ function listenToLobbyRooms() {
   }
 
   if (currentLobbyCategory === "follow") {
-    grid.innerHTML = "";
-    const followed = getFollowedRooms().filter(r => !lobbySearchQuery || (r.title || "").toLowerCase().includes(lobbySearchQuery));
+    const followed = getFollowedRooms().filter(r => !lobbySearchQuery || (r.title || "").toLowerCase().includes(lobbySearchQuery) || String(r.ownerId || "").includes(lobbySearchQuery));
     if (!followed.length) {
       grid.innerHTML = `<div style="grid-column:span 2;text-align:center;color:#94a3b8;padding:30px 10px;font-size:13px;">Belum ada ruangan yang kamu ikuti. Tekan ikon 💗 di dalam room untuk mengikuti.</div>`;
       return;
@@ -361,28 +520,46 @@ function listenToLobbyRooms() {
     return;
   }
 
-  fbDb.ref("rooms").limitToLast(40).on("value", (snap) => {
-    grid.innerHTML = "";
-    if (extra) extra.innerHTML = "";
+  const baseList = cachedLobbyRooms.length
+    ? cachedLobbyRooms
+    : [
+        { roomId: "official-party-01", title: "PanTalk Official Party", region: "ID", ownerName: "PanTalk System", ownerGender: "male", photo: "assets/theme-default.jpg", ownerUid: "system", ownerId: "100001", pushScore: 999999, listenerCount: 25 }
+      ];
 
+  const filtered = baseList
+    .filter(r => !lobbySearchQuery || (r.title || "").toLowerCase().includes(lobbySearchQuery) || String(r.ownerId || "").includes(lobbySearchQuery))
+    .sort((a, b) => b.pushScore - a.pushScore);
+
+  filtered.forEach((info, idx) => {
+    const badge = idx === 0 ? "Hari Top 1" : idx === 1 ? "Hari Top 2" : idx < 4 ? `Hari Top ${idx + 1}` : "";
+    if (idx < 4 || !extra) grid.appendChild(buildRoomCardV8(info, badge));
+    else extra.appendChild(buildRoomCardV8(info));
+  });
+}
+
+function listenToLobbyRooms() {
+  if (!fbAuth.currentUser) {
+    renderLobbyRooms();
+    return;
+  }
+  stopLobbyRoomsListener();
+
+  lobbyRoomsRef = fbDb.ref("rooms").limitToLast(40);
+  lobbyRoomsHandler = (snap) => {
     const list = [
-   { roomId: "official-party-01", title: "PanTalk Official Party", region: "ID", ownerName: "PanTalk System", ownerGender: "male", photo: "assets/theme-default.jpg", ownerUid: "system", ownerId: "100001", pushScore: 999999, listenerCount: 25 }
+      { roomId: "official-party-01", title: "PanTalk Official Party", region: "ID", ownerName: "PanTalk System", ownerGender: "male", photo: "assets/theme-default.jpg", ownerUid: "system", ownerId: "100001", pushScore: 999999, listenerCount: 25 }
     ];
     snap.forEach((child) => {
       const info = (child.val() || {}).info;
       if (!info || info.roomId === "official-party-01") return;
       list.push({ ...info, pushScore: Number(info.pushScore || 0) });
     });
-
-    const filtered = list
-      .filter(r => !lobbySearchQuery || (r.title || "").toLowerCase().includes(lobbySearchQuery) || String(r.ownerId || "").includes(lobbySearchQuery))
-      .sort((a, b) => b.pushScore - a.pushScore);
-
-    filtered.forEach((info, idx) => {
-      const badge = idx === 0 ? "Hari Top 1" : idx === 1 ? "Hari Top 2" : idx < 4 ? `Hari Top ${idx + 1}` : "";
-      if (idx < 4 || !extra) grid.appendChild(buildRoomCardV8(info, badge));
-      else extra.appendChild(buildRoomCardV8(info));
-    });
+    cachedLobbyRooms = list;
+    renderLobbyRooms();
+  };
+  lobbyRoomsRef.on("value", lobbyRoomsHandler, (err) => {
+    console.warn("Lobby rooms listener error:", err.message);
+    renderLobbyRooms();
   });
 }
 
@@ -395,12 +572,14 @@ function saveGoogleAccountHistory(u) {
 }
 function renderInAppGoogleSheet() {
   const el = document.getElementById("saved-google-accounts");
+  if (!el) return;
   el.innerHTML = "";
   getSavedGoogleAccounts().forEach((acc, i) => {
     const row = document.createElement("button");
     row.type = "button"; row.className = "sheet-account-row";
-    row.innerHTML = `<div class="sheet-avatar-circle" style="background:${GOOGLE_AVATAR_COLORS[i%5]}">${acc.photo ? `<img src="${acc.photo}">` : acc.name[0].toUpperCase()}</div><div><div class="sheet-acc-name">${acc.name}</div><div class="sheet-acc-email">${acc.email}</div></div>`;
-    row.onclick = () => { document.getElementById("inapp-google-sheet").classList.add("hidden"); triggerGoogleSignIn(acc.email); };
+    const safePhoto = acc.photo ? String(acc.photo).replace(/"/g, "&quot;") : "";
+    row.innerHTML = `<div class="sheet-avatar-circle" style="background:${GOOGLE_AVATAR_COLORS[i%5]}">${safePhoto ? `<img src="${safePhoto}" alt="">` : escapeHtml((acc.name || "U")[0].toUpperCase())}</div><div><div class="sheet-acc-name">${escapeHtml(acc.name)}</div><div class="sheet-acc-email">${escapeHtml(acc.email)}</div></div>`;
+    row.onclick = () => { document.getElementById("inapp-google-sheet")?.classList.add("hidden"); triggerGoogleSignIn(acc.email); };
     el.appendChild(row);
   });
 }
@@ -415,20 +594,34 @@ function triggerGoogleSignIn(loginHintEmail = null) {
     else if (err.code !== "auth/popup-closed-by-user") alert("Login Google gagal: " + err.message);
   });
 }
-
 function applyLanguage(lang) {
   currentLang = I18N[lang] ? lang : "en";
   const t = I18N[currentLang];
   document.documentElement.lang = currentLang;
   document.documentElement.dir = t.dir;
   document.querySelectorAll(".srv-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === currentLang));
-  document.getElementById("app-subtitle").textContent = t.subtitle;
-  document.getElementById("txt-google-login").textContent = t.google;
-  document.getElementById("txt-fb-login").textContent = t.fb;
-  document.getElementById("txt-or").textContent = t.or;
-  document.getElementById("txt-phone-login").textContent = t.phone;
-  const welcomeEl = document.getElementById("lobby-welcome-msg");
-  if (welcomeEl) welcomeEl.textContent = t.welcome;
+  const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  setText("app-subtitle", t.subtitle);
+  setText("txt-google-login", t.google);
+  setText("txt-fb-login", t.fb);
+  setText("txt-or", t.or);
+  setText("txt-phone-login", t.phone);
+  setText("txt-google-loading", t.googleLoading);
+  setText("txt-sheet-title", t.sheetTitle);
+  setText("txt-sheet-sub", t.sheetSub);
+  setText("txt-use-another", t.useAnother);
+  setText("txt-sheet-footer", t.sheetFooter);
+  setText("btn-send-otp", t.sendOtp);
+  setText("btn-verify-otp", t.verifyOtp);
+  setText("btn-back-login", t.backLogin);
+  setText("txt-terms", t.terms);
+  setText("txt-setup-profile", t.setupProfile);
+  setText("txt-change-photo", t.changePhoto);
+  setText("txt-nickname-lbl", t.nicknameLbl);
+  setText("txt-gender-lbl", t.genderLbl);
+  setText("txt-dob-lbl", t.dobLbl);
+  setText("btn-save-profile", t.saveProfile);
+  setText("lobby-welcome-msg", t.welcome);
   renderDobWheels();
 }
 
@@ -441,6 +634,7 @@ function renderDobWheels() {
   const d = document.getElementById("wheel-day"), m = document.getElementById("wheel-month"), y = document.getElementById("wheel-year");
   if (!d || !m || !y) return;
   const maxD = new Date(dobState.year, dobState.month + 1, 0).getDate();
+  if (dobState.day > maxD) dobState.day = maxD;
   const build = (el, items, val, cb) => {
     el.innerHTML = "";
     items.forEach((it, idx) => {
@@ -472,16 +666,22 @@ function switchScreen(id) {
 
 function enterLobby(p) {
   activeUserProfile = p;
+  const uid = p.uid || fbAuth.currentUser?.uid;
   const name = p.nickname || p.username || "User";
-  const coins = Number(p.coins || 0).toLocaleString("id-ID");
   const avatar = p.avatar || "assets/logo-pantalk.jpg";
+
+  if (typeof userProfile !== "undefined" && userProfile) {
+    userProfile.uid = uid || "";
+    userProfile.name = name;
+    userProfile.diamonds = Number(p.diamonds || 0);
+  }
 
   const lobbyAvatar = document.getElementById("lobby-avatar");
   if (lobbyAvatar) lobbyAvatar.src = avatar;
   const lobbyName = document.getElementById("lobby-name");
   if (lobbyName) lobbyName.textContent = name;
   const lobbyMeta = document.getElementById("lobby-meta");
-  if (lobbyMeta) lobbyMeta.textContent = `ID: ${p.pantalkId || "100001"} • 🪙 ${coins}`;
+  if (lobbyMeta) lobbyMeta.textContent = `ID: ${p.pantalkId || "100001"}`;
 
   const profileAvatar = document.getElementById("profile-page-avatar");
   if (profileAvatar) profileAvatar.src = avatar;
@@ -490,6 +690,8 @@ function enterLobby(p) {
   const profileId = document.getElementById("profile-page-id");
   if (profileId) profileId.textContent = `ID: ${p.pantalkId || "100001"}`;
 
+  listenActiveUserWallet(uid);
+  listenToLobbyRooms();
   switchScreen("screen-main");
   renderCheckinGrid();
   const state = getCheckinState();
@@ -499,7 +701,7 @@ function enterLobby(p) {
 }
 
 // ========================================================
-// CHECK-IN HARIAN (Reset Jam 12:00 Malam, Berurutan 1-7)
+// CHECK-IN HARIAN (Tanpa hadiah koin sementara)
 // ========================================================
 function getTodayKey() {
   const d = new Date();
@@ -531,117 +733,80 @@ function renderCheckinGrid() {
   const state = getCheckinState();
   const today = getTodayKey();
   const alreadyClaimed = state.lastDate === today;
-  const currentDayIndex = alreadyClaimed ? state.streak - 1 : state.streak % 7;
+  const currentDayIndex = alreadyClaimed ? Math.max(0, state.streak - 1) : state.streak % 7;
 
   if (streakTxt) streakTxt.textContent = `Sudah check-in ${state.streak} hari`;
-  grid.innerHTML = CHECKIN_REWARDS.map((amount, idx) => {
+  grid.innerHTML = Array.from({ length: 7 }, (_, idx) => {
     const isClaimed = alreadyClaimed ? idx < state.streak : idx < (state.streak % 7);
     const isToday = !alreadyClaimed && idx === currentDayIndex;
     return `
       <div class="ci-v9-box ${idx === 6 ? "day-7" : ""} ${isClaimed ? "claimed" : ""} ${isToday ? "active-today" : ""}">
         <span class="ci-v9-day">${idx + 1}</span>
-        <span class="ci-v9-coin">🪙</span>
-        ${isClaimed ? `<span class="ci-v9-check">✓</span>` : `<span class="ci-v9-val">${amount.toLocaleString("id-ID")}</span>`}
+        ${isClaimed ? `<span class="ci-v9-check">✓</span>` : `<span class="ci-v9-val">-</span>`}
       </div>
     `;
   }).join("");
 
   if (btn) {
     btn.disabled = alreadyClaimed;
-    btn.textContent = alreadyClaimed ? "Sudah check-in" : `Klaim Hari ${currentDayIndex + 1}`;
-    btn.onclick = async () => {
+    btn.textContent = alreadyClaimed ? "Sudah check-in" : `Check-in Hari ${currentDayIndex + 1}`;
+    btn.onclick = () => {
       if (alreadyClaimed || !activeUserProfile || !fbAuth.currentUser) return;
-      const reward = CHECKIN_REWARDS[currentDayIndex];
-      const newCoins = Number(activeUserProfile.coins || 0) + reward;
-      activeUserProfile.coins = newCoins;
-      await fbDb.ref("users/" + fbAuth.currentUser.uid + "/coins").set(newCoins);
-
       const newStreak = (state.streak % 7) + 1;
       localStorage.setItem("pantalk_checkin_state", JSON.stringify({ streak: newStreak, lastDate: today }));
       renderCheckinGrid();
 
-      document.getElementById("checkin-popup-amount").textContent = reward.toLocaleString("id-ID");
-      document.getElementById("checkin-success-popup").classList.remove("hidden");
+      const amtEl = document.getElementById("checkin-popup-amount");
+      if (amtEl) amtEl.textContent = `Hari ${currentDayIndex + 1}`;
+      document.getElementById("checkin-success-popup")?.classList.remove("hidden");
     };
   }
 }
 
 // ========================================================
-// DOMPET, DETAIL (PAYMENT / PENGELUARAN / PEMASUKAN) & EXCHANGE 45%
+// DOMPET (Koin, Payment & Exchange dikosongkan sementara)
 // ========================================================
 function getWalletLogs(key) {
   try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch { return []; }
 }
-window.addWalletExpense = function(label, amount) {
-  const list = getWalletLogs("pantalk_wallet_expense");
-  list.unshift({ label, amount, time: new Date().toLocaleString("id-ID") });
-  localStorage.setItem("pantalk_wallet_expense", JSON.stringify(list.slice(0, 50)));
-};
-window.addWalletIncome = function(label, amount, giftType = "normal") {
-  const diamondGain = giftType === "lucky" ? Math.floor(amount * 0.20) : amount;
-  const list = getWalletLogs("pantalk_wallet_income");
-  list.unshift({ label: `${label} (${giftType === "lucky" ? "Lucky 20%" : "100%"})`, amount: diamondGain, time: new Date().toLocaleString("id-ID") });
-  localStorage.setItem("pantalk_wallet_income", JSON.stringify(list.slice(0, 50)));
-  if (activeUserProfile && fbAuth.currentUser) {
-    activeUserProfile.diamonds = Number(activeUserProfile.diamonds || 0) + diamondGain;
-    fbDb.ref("users/" + fbAuth.currentUser.uid + "/diamonds").set(activeUserProfile.diamonds);
-  }
-};
+window.addWalletExpense = function() {};
+window.addWalletIncome = function() {};
 
-window.openWalletModal = function(tab = "koin") {
+window.openWalletModal = function(tab = "diamond") {
   if (!activeUserProfile) return;
-  document.getElementById("wallet-coin-balance").textContent = Number(activeUserProfile.coins || 0).toLocaleString("id-ID");
-  document.getElementById("wallet-diamond-balance").textContent = Number(activeUserProfile.diamonds || 0).toLocaleString("id-ID");
+  const diaEl = document.getElementById("wallet-diamond-balance");
+  if (diaEl) diaEl.textContent = Number(activeUserProfile.diamonds || 0).toLocaleString("id-ID");
   switchWalletTab(tab);
-  document.getElementById("wallet-modal").classList.remove("hidden");
+  document.getElementById("wallet-modal")?.classList.remove("hidden");
 };
 window.switchWalletTab = function(tab) {
-  document.getElementById("wtab-koin").classList.toggle("active", tab === "koin");
-  document.getElementById("wtab-diamond").classList.toggle("active", tab === "diamond");
-  document.getElementById("wallet-pane-koin").classList.toggle("hidden", tab !== "koin");
-  document.getElementById("wallet-pane-diamond").classList.toggle("hidden", tab !== "diamond");
+  document.getElementById("wtab-koin")?.classList.toggle("active", tab === "koin");
+  document.getElementById("wtab-diamond")?.classList.toggle("active", tab === "diamond");
+  document.getElementById("wallet-pane-koin")?.classList.toggle("hidden", tab !== "koin");
+  document.getElementById("wallet-pane-diamond")?.classList.toggle("hidden", tab !== "diamond");
 };
-document.getElementById("input-exchange-diamond")?.addEventListener("input", (e) => {
-  const val = Math.max(0, Number(e.target.value || 0));
-  const netCoins = Math.floor(val * 0.55);
-  document.getElementById("exchange-preview").textContent = `Diterima: ${netCoins.toLocaleString("id-ID")} Koin (potongan 45%)`;
-});
-window.executeDiamondExchange = async function() {
-  if (!activeUserProfile || !fbAuth.currentUser) return;
-  const val = Math.floor(Number(document.getElementById("input-exchange-diamond").value || 0));
-  const curDia = Number(activeUserProfile.diamonds || 0);
-  if (val <= 0 || val > curDia) return alert("Jumlah Diamond tidak mencukupi.");
-  const netCoins = Math.floor(val * 0.55);
-  activeUserProfile.diamonds = curDia - val;
-  activeUserProfile.coins = Number(activeUserProfile.coins || 0) + netCoins;
-  await fbDb.ref("users/" + fbAuth.currentUser.uid).update({ diamonds: activeUserProfile.diamonds, coins: activeUserProfile.coins });
-  document.getElementById("wallet-diamond-balance").textContent = activeUserProfile.diamonds.toLocaleString("id-ID");
-  document.getElementById("wallet-coin-balance").textContent = activeUserProfile.coins.toLocaleString("id-ID");
-  document.getElementById("input-exchange-diamond").value = "";
-  document.getElementById("exchange-preview").textContent = "Diterima: 0 Koin";
-  alert(`Exchange berhasil! +${netCoins.toLocaleString("id-ID")} Koin.`);
+window.executeDiamondExchange = function() {
+  alert("Sistem koin belum diaktifkan.");
 };
 
 window.openWalletDetailModal = function(tab = "payment") {
   switchDetailTab(tab);
-  document.getElementById("wallet-detail-modal").classList.remove("hidden");
+  document.getElementById("wallet-detail-modal")?.classList.remove("hidden");
 };
 window.switchDetailTab = function(tab) {
   ["payment","expense","income"].forEach(t => document.getElementById("dtab-" + t)?.classList.toggle("active", t === tab));
   const box = document.getElementById("wallet-detail-content");
+  if (!box) return;
   if (tab === "payment") {
-    box.innerHTML = [
-      { p: "50.000 Koin", h: "Rp 10.000" },
-      { p: "250.000 Koin", h: "Rp 45.000" },
-      { p: "1.000.000 Koin", h: "Rp 160.000" }
-    ].map(x => `<div class="detail-row-item"><span>🪙 ${x.p}</span><strong>${x.h}</strong></div>`).join("");
+    box.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:20px;font-size:12px;">Belum ada paket tersedia.</div>`;
     return;
   }
   const logs = getWalletLogs(tab === "expense" ? "pantalk_wallet_expense" : "pantalk_wallet_income");
   box.innerHTML = logs.length
-    ? logs.map(l => `<div class="detail-row-item"><span>${l.label}<br><small style="color:#94a3b8">${l.time}</small></span><strong>${tab === "expense" ? "🪙 -" : "💎 +"}${Number(l.amount).toLocaleString("id-ID")}</strong></div>`).join("")
+    ? logs.map(l => `<div class="detail-row-item"><span>${escapeHtml(l.label)}<br><small style="color:#94a3b8">${escapeHtml(l.time)}</small></span><strong>${Number(l.amount).toLocaleString("id-ID")}</strong></div>`).join("")
     : `<div style="text-align:center;color:#94a3b8;padding:20px;font-size:12px;">Belum ada riwayat.</div>`;
 };
+
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPanTalkApp);
 else initPanTalkApp();
 
@@ -650,79 +815,79 @@ else initPanTalkApp();
    ========================================= */
 const _origSwitchLobbyTab = window.switchLobbyTab;
 window.switchLobbyTab = function(tabName) {
-  if (typeof _origSwitchLobbyTab === 'function') _origSwitchLobbyTab(tabName);
+  if (typeof _origSwitchLobbyTab === "function") _origSwitchLobbyTab(tabName);
 
-  const gHome = document.getElementById('header-home-group');
-  const gMoment = document.getElementById('header-moment-group');
-  const gMsg = document.getElementById('header-message-group');
-  const topHeader = document.getElementById('lobby-top-header');
-  const fabCheckin = document.getElementById('btn-open-checkin');
-  const fabMoment = document.getElementById('btn-open-create-moment');
+  const gHome = document.getElementById("header-home-group");
+  const gMoment = document.getElementById("header-moment-group");
+  const gMsg = document.getElementById("header-message-group");
+  const topHeader = document.getElementById("lobby-top-header");
+  const fabCheckin = document.getElementById("btn-open-checkin");
+  const fabMoment = document.getElementById("btn-open-create-moment");
 
-  if (gHome) gHome.classList.toggle('hidden', tabName !== 'rooms');
-  if (gMoment) gMoment.classList.toggle('hidden', tabName !== 'moment');
-  if (gMsg) gMsg.classList.toggle('hidden', tabName !== 'message');
-  if (topHeader) topHeader.classList.toggle('hidden', tabName === 'profile');
+  if (gHome) gHome.classList.toggle("hidden", tabName !== "rooms");
+  if (gMoment) gMoment.classList.toggle("hidden", tabName !== "moment");
+  if (gMsg) gMsg.classList.toggle("hidden", tabName !== "message");
+  if (topHeader) topHeader.classList.toggle("hidden", tabName === "profile");
 
-  if (fabCheckin) fabCheckin.classList.toggle('hidden', tabName !== 'rooms');
-  if (fabMoment) fabMoment.classList.toggle('hidden', tabName !== 'moment');
+  if (fabCheckin) fabCheckin.classList.toggle("hidden", tabName !== "rooms");
+  if (fabMoment) fabMoment.classList.toggle("hidden", tabName !== "moment");
 };
 
 window.switchMomentTab = function(cat, btn) {
-  btn.parentElement.querySelectorAll('.top-tab-item').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
+  btn?.parentElement?.querySelectorAll(".top-tab-item").forEach(b => b.classList.remove("active"));
+  btn?.classList.add("active");
 };
 
 window.switchMessageTab = function(tab, btn) {
-  btn.parentElement.querySelectorAll('.top-tab-item').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  document.getElementById('msg-pane-message')?.classList.toggle('hidden', tab !== 'message');
-  document.getElementById('msg-pane-friends')?.classList.toggle('hidden', tab !== 'friends');
+  btn?.parentElement?.querySelectorAll(".top-tab-item").forEach(b => b.classList.remove("active"));
+  btn?.classList.add("active");
+  document.getElementById("msg-pane-message")?.classList.toggle("hidden", tab !== "message");
+  document.getElementById("msg-pane-friends")?.classList.toggle("hidden", tab !== "friends");
 };
 
 window.openSimplePageModal = function(title, body) {
-  const t = document.getElementById('simple-page-title');
-  const b = document.getElementById('simple-page-body');
+  const t = document.getElementById("simple-page-title");
+  const b = document.getElementById("simple-page-body");
   if (t) t.textContent = title;
   if (b) b.textContent = body;
-  document.getElementById('simple-page-modal')?.classList.remove('hidden');
+  document.getElementById("simple-page-modal")?.classList.remove("hidden");
 };
 
 window.openOfficialMessageView = function() {
-  window.openSimplePageModal('Pesan Official PanTalk', 'Selamat datang di PanTalk! Informasi resmi dan pembaruan penting akan ditampilkan di sini.');
+  window.openSimplePageModal("Pesan Official PanTalk", "Selamat datang di PanTalk! Informasi resmi dan pembaruan penting akan ditampilkan di sini.");
 };
 
 window.openLevelModal = function() {
-  document.getElementById('level-modal')?.classList.remove('hidden');
+  document.getElementById("level-modal")?.classList.remove("hidden");
 };
 
 window.openShopModal = function() {
-  document.getElementById('shop-modal')?.classList.remove('hidden');
+  document.getElementById("shop-modal")?.classList.remove("hidden");
 };
 
 window.submitNewMoment = function() {
-  const txtEl = document.getElementById('input-moment-text');
-  const text = (txtEl?.value || '').trim();
-  if (!text) return alert('Tulis teks terlebih dahulu.');
-  const feed = document.getElementById('moment-feed-list');
+  const txtEl = document.getElementById("input-moment-text");
+  const text = (txtEl?.value || "").trim();
+  if (!text) return alert("Tulis teks terlebih dahulu.");
+  const feed = document.getElementById("moment-feed-list");
   if (feed) {
-    const card = document.createElement('div');
-    card.className = 'glass-card-3d';
-    card.style.marginBottom = '10px';
-    card.style.padding = '14px';
-    card.innerHTML = `<strong style="color:#38bdf8;">Moment Saya</strong><p style="margin-top:6px;font-size:14px;">${text.replace(/</g,'&lt;')}</p>`;
+    const card = document.createElement("div");
+    card.className = "glass-card-3d";
+    card.style.marginBottom = "10px";
+    card.style.padding = "14px";
+    card.innerHTML = `<strong style="color:#38bdf8;">Moment Saya</strong><p style="margin-top:6px;font-size:14px;">${escapeHtml(text)}</p>`;
     feed.prepend(card);
   }
-  if (txtEl) txtEl.value = '';
-  document.getElementById('create-moment-modal')?.classList.add('hidden');
+  if (txtEl) txtEl.value = "";
+  document.getElementById("create-moment-modal")?.classList.add("hidden");
 };
 
 // Sinkronisasi tanda centang hijau pada tombol Check-In melayang di Home
 setInterval(() => {
-  const btn = document.getElementById('btn-claim-checkin');
-  const badge = document.getElementById('fab-checkin-badge');
+  const btn = document.getElementById("btn-claim-checkin");
+  const badge = document.getElementById("fab-checkin-badge");
   if (btn && badge) {
-    const claimed = /sudah/i.test(btn.textContent || '');
-    badge.classList.toggle('hidden', !claimed);
+    const claimed = /sudah/i.test(btn.textContent || "");
+    badge.classList.toggle("hidden", !claimed);
   }
 }, 1000);
