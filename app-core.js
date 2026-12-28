@@ -8,6 +8,7 @@ const I18N = {
 };
 
 const ALLOWED_HOSTS = ["youjizz-tech.github.io", "pantalk-308da.web.app", "pantalk-308da.firebaseapp.com"];
+const GOOGLE_WEB_CLIENT_ID = "896153022044-4b4mjm3irdjsedp7ct31349r5p0iqgl0.apps.googleusercontent.com";
 const GOOGLE_AVATAR_COLORS = ["#8e24aa", "#d84315", "#00897b", "#1e88e5", "#c2185b"];
 const REGION_FLAGS = { ID:"🇮🇩", MY:"🇲🇾", TW:"🇹🇼", HK:"🇭🇰", VN:"🇻🇳", IN:"🇮🇳", BD:"🇧🇩", PK:"🇵🇰", AR:"🇸🇦", ALL:"🌐" };
 
@@ -23,12 +24,153 @@ let activeUserProfile = null;
 let currentLobbyCategory = "popular";
 let lobbySearchQuery = "";
 
+// Status Google Identity Services (GIS)
+let isGsiInitialized = false;
+let isGoogleSignInBusy = false;
+let gsiRetryTimer = null;
+
 // Referensi listener aktif agar tidak duplikat dan bersih saat logout
 let userDiamondsRef = null;
 let userDiamondsHandler = null;
 let lobbyRoomsRef = null;
 let lobbyRoomsHandler = null;
 let cachedLobbyRooms = [];
+
+// ========================================================
+// PELACAK JEJAK LOGIN & GOOGLE IDENTITY SERVICES (GIS)
+// ========================================================
+function logAuthTrace(step) {
+  try {
+    const logs = JSON.parse(localStorage.getItem("pt_auth_trace") || "[]");
+    logs.push(new Date().toLocaleTimeString("id-ID") + " | " + step);
+    localStorage.setItem("pt_auth_trace", JSON.stringify(logs.slice(-12)));
+  } catch (e) {}
+}
+
+function clearAuthTrace() {
+  try {
+    localStorage.removeItem("pt_auth_trace");
+  } catch (e) {}
+}
+
+function showLastAuthTraceIfAny() {
+  try {
+    const logs = JSON.parse(localStorage.getItem("pt_auth_trace") || "[]");
+    if (logs.length) {
+      alert("JEJAK LOGIN TERAKHIR:\n" + logs.join("\n"));
+      clearAuthTrace();
+    }
+  } catch (e) {}
+}
+
+function handleGoogleCredentialResponse(response) {
+  logAuthTrace("GIS credential diterima");
+  if (!response || !response.credential) {
+    logAuthTrace("GIS credential kosong");
+    return alert("Token Google tidak diterima. Silakan coba lagi.");
+  }
+  if (isGoogleSignInBusy) {
+    logAuthTrace("GIS diabaikan (sedang proses)");
+    return;
+  }
+  isGoogleSignInBusy = true;
+
+  const sheet = document.getElementById("inapp-google-sheet");
+  const loading = document.getElementById("google-loading-modal");
+  sheet?.classList.add("hidden");
+  loading?.classList.remove("hidden");
+
+  const credential = firebase.auth.GoogleAuthProvider.credential(response.credential);
+  fbAuth.signInWithCredential(credential)
+    .then((res) => {
+      logAuthTrace("signInWithCredential SUKSES");
+      if (res && res.user) saveGoogleAccountHistory(res.user);
+      sheet?.classList.add("hidden");
+    })
+    .catch((err) => {
+      const code = err && err.code ? err.code : "unknown";
+      const msg = err && err.message ? err.message : String(err);
+      logAuthTrace("signInWithCredential ERROR: " + code);
+      alert("Login Google gagal [" + code + "]: " + msg);
+    })
+    .finally(() => {
+      isGoogleSignInBusy = false;
+      loading?.classList.add("hidden");
+    });
+}
+
+function initGoogleIdentitySignIn(shouldRender = false) {
+  if (!GOOGLE_WEB_CLIENT_ID || GOOGLE_WEB_CLIENT_ID.startsWith("ISI_")) {
+    console.warn("GOOGLE_WEB_CLIENT_ID belum diisi.");
+    return;
+  }
+
+  if (gsiRetryTimer) {
+    clearInterval(gsiRetryTimer);
+    gsiRetryTimer = null;
+  }
+
+  const setupGsi = () => {
+    if (!(window.google && window.google.accounts && window.google.accounts.id)) {
+      return false;
+    }
+    try {
+      if (!isGsiInitialized) {
+        google.accounts.id.initialize({
+          client_id: GOOGLE_WEB_CLIENT_ID,
+          callback: handleGoogleCredentialResponse,
+          ux_mode: "popup",
+          context: "signin",
+          auto_select: false
+        });
+        isGsiInitialized = true;
+        logAuthTrace("GIS initialize OK");
+      }
+      if (shouldRender) {
+        const wrap = document.getElementById("google-gsi-btn-wrap");
+        if (wrap) {
+          wrap.innerHTML = "";
+          const rawWidth = wrap.getBoundingClientRect ? wrap.getBoundingClientRect().width : wrap.clientWidth;
+          const btnWidth = rawWidth >= 200 ? Math.min(280, Math.floor(rawWidth)) : 260;
+          google.accounts.id.renderButton(wrap, {
+            theme: "outline",
+            size: "large",
+            shape: "pill",
+            text: "continue_with",
+            width: btnWidth
+          });
+          logAuthTrace("GIS renderButton OK");
+        } else {
+          logAuthTrace("WARNING: #google-gsi-btn-wrap tidak ditemukan");
+        }
+      }
+    } catch (err) {
+      logAuthTrace("GIS ERROR: " + (err && err.message ? err.message : String(err)));
+    }
+    return true;
+  };
+
+  if (setupGsi()) return;
+
+  let tries = 0;
+  gsiRetryTimer = setInterval(() => {
+    tries++;
+    if (setupGsi()) {
+      clearInterval(gsiRetryTimer);
+      gsiRetryTimer = null;
+    } else if (tries >= 25) {
+      clearInterval(gsiRetryTimer);
+      gsiRetryTimer = null;
+      logAuthTrace("GIS script gagal/lambat dimuat");
+      if (shouldRender) {
+        const wrap = document.getElementById("google-gsi-btn-wrap");
+        if (wrap) {
+          wrap.innerHTML = `<span style="color:#94a3b8;font-size:12px;text-align:center;">Tombol Google gagal dimuat. Periksa koneksi lalu buka ulang.</span>`;
+        }
+      }
+    }
+  }, 300);
+}
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -84,13 +226,23 @@ async function getHardwareDeviceId() {
 }
 
 async function validateSingleDevicePolicy(uid) {
-  if (isClonedOrSuspiciousApp()) return false;
+  if (isClonedOrSuspiciousApp()) {
+    logAuthTrace("policy fail: cloned/host=" + window.location.hostname);
+    return false;
+  }
   const deviceId = await getHardwareDeviceId();
   const localUid = localStorage.getItem("pantalk_bound_uid");
-  if (localUid && localUid !== uid) return false;
+  if (localUid && localUid !== uid) {
+    logAuthTrace("policy fail: localUid berbeda");
+    return false;
+  }
   const snap = await fbDb.ref("deviceRegistry/" + deviceId).once("value");
   const existing = snap.val();
-  return !(existing && existing.uid && existing.uid !== uid);
+  if (existing && existing.uid && existing.uid !== uid) {
+    logAuthTrace("policy fail: deviceRegistry uid berbeda");
+    return false;
+  }
+  return true;
 }
 
 async function bindDeviceToUser(uid) {
@@ -167,51 +319,84 @@ function renderInAppGoogleSheet() {
     row.className = "sheet-account-row";
     const safePhoto = acc.photo ? String(acc.photo).replace(/"/g, "&quot;") : "";
     row.innerHTML = `<div class="sheet-avatar-circle" style="background:${GOOGLE_AVATAR_COLORS[i%5]}">${safePhoto ? `<img src="${safePhoto}" alt="">` : escapeHtml((acc.name || "U")[0].toUpperCase())}</div><div><div class="sheet-acc-name">${escapeHtml(acc.name)}</div><div class="sheet-acc-email">${escapeHtml(acc.email)}</div></div>`;
-    row.onclick = () => { document.getElementById("inapp-google-sheet")?.classList.add("hidden"); triggerGoogleSignIn(acc.email); };
+    row.onclick = (e) => {
+      e.preventDefault();
+      logAuthTrace("klik saved account (fallback popup)");
+      document.getElementById("inapp-google-sheet")?.classList.add("hidden");
+      triggerGoogleSignIn(acc.email);
+    };
     el.appendChild(row);
   });
 }
 
 function triggerGoogleSignIn(loginHintEmail = null) {
+  logAuthTrace("triggerGoogleSignIn (popup fallback)");
   const provider = new firebase.auth.GoogleAuthProvider();
   const params = { prompt: "select_account" };
   if (loginHintEmail) params.login_hint = loginHintEmail;
   provider.setCustomParameters(params);
 
   fbAuth.signInWithPopup(provider)
-    .then(res => saveGoogleAccountHistory(res.user))
+    .then(res => {
+      logAuthTrace("popup SUKSES");
+      if (res && res.user) saveGoogleAccountHistory(res.user);
+    })
     .catch(err => {
-      alert("Info Login Google [" + err.code + "]: " + err.message);
+      const code = err && err.code ? err.code : "unknown";
+      const msg = err && err.message ? err.message : String(err);
+      logAuthTrace("popup ERROR: " + code);
+      alert("Info Login Google [" + code + "]: " + msg);
     });
 }
 function initPanTalkApp() {
   if (isClonedOrSuspiciousApp()) showBlockedNotice();
 
+  if (firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
+    fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+  }
+
+  initGoogleIdentitySignIn(false);
+
   fbAuth.getRedirectResult()
     .then(res => {
-      if (res && res.user) saveGoogleAccountHistory(res.user);
+      if (res && res.user) {
+        logAuthTrace("getRedirectResult user=" + res.user.uid.slice(0, 6));
+        saveGoogleAccountHistory(res.user);
+      }
     })
     .catch(err => {
       if (err && err.code) {
+        logAuthTrace("getRedirectResult ERROR: " + err.code);
         alert("Redirect Google gagal [" + err.code + "]: " + err.message);
       }
     });
 
-  document.getElementById("btn-google-open")?.addEventListener("click", () => {
-    if (isClonedOrSuspiciousApp()) return showBlockedNotice();
+  document.getElementById("btn-google-open")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    if (isClonedOrSuspiciousApp()) {
+      logAuthTrace("btn-google-open DIBLOKIR anti-clone");
+      return showBlockedNotice();
+    }
     if (!document.getElementById("agree-terms")?.checked) return alert("Setujui Ketentuan Layanan terlebih dahulu.");
+    logAuthTrace("klik btn-google-open");
     document.getElementById("google-loading-modal")?.classList.remove("hidden");
     setTimeout(() => {
       document.getElementById("google-loading-modal")?.classList.add("hidden");
       renderInAppGoogleSheet();
+      // Buka sheet lebih dulu agar tombol resmi Google ter-render dengan ukuran benar
       document.getElementById("inapp-google-sheet")?.classList.remove("hidden");
-    }, 1500);
+      initGoogleIdentitySignIn(true);
+    }, 600);
   });
 
-  document.getElementById("btn-close-google-sheet")?.addEventListener("click", () => {
+  document.getElementById("btn-close-google-sheet")?.addEventListener("click", (e) => {
+    e.preventDefault();
     document.getElementById("inapp-google-sheet")?.classList.add("hidden");
   });
-  document.getElementById("btn-google-new-account")?.addEventListener("click", () => {
+
+  document.getElementById("btn-google-new-account")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    logAuthTrace("klik btn-google-new-account");
     document.getElementById("inapp-google-sheet")?.classList.add("hidden");
     triggerGoogleSignIn();
   });
@@ -375,18 +560,22 @@ function initPanTalkApp() {
   });
 
   document.getElementById("btn-logout")?.addEventListener("click", () => {
+    clearAuthTrace();
     stopAllUserListeners();
     fbAuth.signOut();
   });
 
   fbAuth.onAuthStateChanged(async (user) => {
+    logAuthTrace("onAuthStateChanged user=" + (user ? user.uid.slice(0, 6) : "null"));
     if (!user) {
       stopAllUserListeners();
       activeUserProfile = null;
+      showLastAuthTraceIfAny();
       return switchScreen("auth-screen");
     }
     try {
       if (!(await validateSingleDevicePolicy(user.uid))) {
+        logAuthTrace("DITOLAK: validateSingleDevicePolicy=false");
         stopAllUserListeners();
         await fbAuth.signOut();
         switchScreen("auth-screen");
@@ -399,6 +588,7 @@ function initPanTalkApp() {
         await bindDeviceToUser(user.uid);
         return enterLobby(snap.val());
       }
+      clearAuthTrace();
       const nickInput = document.getElementById("input-nickname");
       if (nickInput) nickInput.value = user.displayName || "";
       if (user.photoURL) {
@@ -409,8 +599,10 @@ function initPanTalkApp() {
       renderDobWheels();
       switchScreen("onboarding-screen");
     } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      logAuthTrace("onAuthStateChanged ERROR: " + (err && err.code ? err.code : msg));
       console.error("Auth check error:", err);
-      alert("Gagal memuat data akun: " + err.message);
+      alert("Gagal memuat data akun: " + msg);
     }
   });
 
@@ -640,6 +832,7 @@ function switchScreen(id) {
 }
 
 function enterLobby(p) {
+  clearAuthTrace();
   activeUserProfile = p;
   const uid = p.uid || fbAuth.currentUser?.uid;
   const name = p.nickname || p.username || "User";
