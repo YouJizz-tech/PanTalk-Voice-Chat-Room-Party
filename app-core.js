@@ -1,18 +1,12 @@
 const fbAuth = typeof auth !== "undefined" ? auth : firebase.auth();
 const fbDb = typeof db !== "undefined" ? db : firebase.database();
 
-// ========================================================
-// UBAH NOMINAL KOIN CHECK-IN HARIAN DI BARIS INI (Hari 1 s.d. 7)
-// ========================================================
-const CHECKIN_REWARDS = [5000000, 3500000, 3500000, 4000000, 6000000, 7500000, 10000000];
-
 const I18N = {
   id: { dir: "ltr", subtitle: "Ruang Obrolan Suara & Pesta", google: "Lanjutkan dengan Google", fb: "Lanjutkan dengan Facebook", or: "ATAU", phone: "Masuk dengan Nomor Telepon", googleLoading: "Memuat akun Google...", sheetTitle: "Pilih akun", sheetSub: "untuk melanjutkan ke PanTalk", useAnother: "Gunakan akun lain", sheetFooter: "Untuk melanjutkan, Google akan membagikan nama, alamat email, dan foto profil Anda dengan PanTalk.", sendOtp: "Kirim Kode OTP", verifyOtp: "Verifikasi & Masuk", backLogin: "← Kembali ke Pilihan Login", terms: "Saya menyetujui Ketentuan Layanan & Kebijakan Privasi", setupProfile: "Lengkapi Profil Anda", changePhoto: "Ganti Foto Profil", nicknameLbl: "Nama Panggilan", genderLbl: "Jenis Kelamin", dobLbl: "Tanggal Lahir", saveProfile: "Masuk ke PanTalk", welcome: "Ruang obrolan suara resmi", months: ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"] },
   en: { dir: "ltr", subtitle: "Voice Chat Rooms & Party", google: "Continue with Google", fb: "Continue with Facebook", or: "OR", phone: "Sign in with Phone Number", googleLoading: "Loading Google accounts...", sheetTitle: "Choose an account", sheetSub: "to continue to PanTalk", useAnother: "Use another account", sheetFooter: "To continue, Google will share your name, email address, and profile picture with PanTalk.", sendOtp: "Send OTP Code", verifyOtp: "Verify & Sign In", backLogin: "← Back to Login Options", terms: "I agree to the Terms of Service & Privacy Policy", setupProfile: "Complete Your Profile", changePhoto: "Change Profile Photo", nicknameLbl: "Nickname", genderLbl: "Gender", dobLbl: "Date of Birth", saveProfile: "Enter PanTalk", welcome: "Official voice chat room", months: ["January","February","March","April","May","June","July","August","September","October","November","December"] },
   ar: { dir: "rtl", subtitle: "غرف الدردشة الصوتية والحفلات", google: "المتابعة باستخدام Google", fb: "المتابعة باستخدام Facebook", or: "أو", phone: "تسجيل الدخول برقم الهاتف", googleLoading: "جارٍ تحميل حسابات Google...", sheetTitle: "اختيار حساب", sheetSub: "للمتابعة إلى PanTalk", useAnother: "استخدام حساب آخر", sheetFooter: "للمتابعة، ستشارك Google اسمك وعنوان بريدك الإلكتروني وصورة ملفك الشخصي مع PanTalk.", sendOtp: "إرسال رمز التحقق", verifyOtp: "تأكيد والدخول", backLogin: "→ العودة إلى خيارات الدخول", terms: "أوافق على شروط الخدمة وسياسة الخصوصية", setupProfile: "أكمل ملفك الشخصي", changePhoto: "تغيير الصورة الشخصية", nicknameLbl: "الاسم المستعار", genderLbl: "الجنس", dobLbl: "تاريخ الميلاد", saveProfile: "الدخول إلى PanTalk", welcome: "غرفة الدردشة الصوتية الرسمية", months: ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"] }
 };
 
-const NEW_USER_BONUS_COINS = 400000;
 const ALLOWED_HOSTS = ["youjizz-tech.github.io", "pantalk-308da.web.app", "pantalk-308da.firebaseapp.com"];
 const GOOGLE_AVATAR_COLORS = ["#8e24aa", "#d84315", "#00897b", "#1e88e5", "#c2185b"];
 const REGION_FLAGS = { ID:"🇮🇩", MY:"🇲🇾", TW:"🇹🇼", HK:"🇭🇰", VN:"🇻🇳", IN:"🇮🇳", BD:"🇧🇩", PK:"🇵🇰", AR:"🇸🇦", ALL:"🌐" };
@@ -30,8 +24,6 @@ let currentLobbyCategory = "popular";
 let lobbySearchQuery = "";
 
 // Referensi listener aktif agar tidak duplikat dan bersih saat logout
-let userCoinsRef = null;
-let userCoinsHandler = null;
 let userDiamondsRef = null;
 let userDiamondsHandler = null;
 let lobbyRoomsRef = null;
@@ -110,11 +102,6 @@ async function bindDeviceToUser(uid) {
 }
 
 function stopActiveUserWallet() {
-  if (userCoinsRef && userCoinsHandler) {
-    userCoinsRef.off("value", userCoinsHandler);
-    userCoinsRef = null;
-    userCoinsHandler = null;
-  }
   if (userDiamondsRef && userDiamondsHandler) {
     userDiamondsRef.off("value", userDiamondsHandler);
     userDiamondsRef = null;
@@ -125,24 +112,6 @@ function stopActiveUserWallet() {
 function listenActiveUserWallet(uid) {
   if (!uid) return;
   stopActiveUserWallet();
-
-  userCoinsRef = fbDb.ref("users/" + uid + "/coins");
-  userCoinsHandler = (snap) => {
-    const coins = Number(snap.val() || 0);
-    if (activeUserProfile) activeUserProfile.coins = coins;
-    if (typeof userProfile !== "undefined" && userProfile) userProfile.coins = coins;
-    const formatted = coins.toLocaleString("id-ID");
-
-    const walletCoin = document.getElementById("wallet-coin-balance");
-    if (walletCoin) walletCoin.textContent = formatted;
-    const giftCoin = document.getElementById("gift-coin-balance");
-    if (giftCoin) giftCoin.textContent = `🪙 ${formatted} +`;
-    const lobbyMeta = document.getElementById("lobby-meta");
-    if (lobbyMeta && activeUserProfile) {
-      lobbyMeta.textContent = `ID: ${activeUserProfile.pantalkId || "100001"} • 🪙 ${formatted}`;
-    }
-  };
-  userCoinsRef.on("value", userCoinsHandler, (err) => console.warn("Wallet coins error:", err.message));
 
   userDiamondsRef = fbDb.ref("users/" + uid + "/diamonds");
   userDiamondsHandler = (snap) => {
@@ -172,8 +141,61 @@ function stopAllUserListeners() {
   }
 }
 
+function readImage(file, cb) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = (ev) => cb(ev.target.result);
+  r.readAsDataURL(file);
+}
+
+function getSavedGoogleAccounts() {
+  try { return JSON.parse(localStorage.getItem("pantalk_google_accounts") || "[]"); } catch { return []; }
+}
+function saveGoogleAccountHistory(u) {
+  if (!u || !u.email) return;
+  const list = getSavedGoogleAccounts().filter(a => a.email !== u.email);
+  list.unshift({ name: u.displayName || u.email.split("@")[0], email: u.email, photo: u.photoURL || "" });
+  localStorage.setItem("pantalk_google_accounts", JSON.stringify(list.slice(0, 8)));
+}
+function renderInAppGoogleSheet() {
+  const el = document.getElementById("saved-google-accounts");
+  if (!el) return;
+  el.innerHTML = "";
+  getSavedGoogleAccounts().forEach((acc, i) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "sheet-account-row";
+    const safePhoto = acc.photo ? String(acc.photo).replace(/"/g, "&quot;") : "";
+    row.innerHTML = `<div class="sheet-avatar-circle" style="background:${GOOGLE_AVATAR_COLORS[i%5]}">${safePhoto ? `<img src="${safePhoto}" alt="">` : escapeHtml((acc.name || "U")[0].toUpperCase())}</div><div><div class="sheet-acc-name">${escapeHtml(acc.name)}</div><div class="sheet-acc-email">${escapeHtml(acc.email)}</div></div>`;
+    row.onclick = () => { document.getElementById("inapp-google-sheet")?.classList.add("hidden"); triggerGoogleSignIn(acc.email); };
+    el.appendChild(row);
+  });
+}
+
+function triggerGoogleSignIn(loginHintEmail = null) {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  const params = { prompt: "select_account" };
+  if (loginHintEmail) params.login_hint = loginHintEmail;
+  provider.setCustomParameters(params);
+
+  fbAuth.signInWithPopup(provider)
+    .then(res => saveGoogleAccountHistory(res.user))
+    .catch(err => {
+      alert("Info Login Google [" + err.code + "]: " + err.message);
+    });
+}
 function initPanTalkApp() {
   if (isClonedOrSuspiciousApp()) showBlockedNotice();
+
+  fbAuth.getRedirectResult()
+    .then(res => {
+      if (res && res.user) saveGoogleAccountHistory(res.user);
+    })
+    .catch(err => {
+      if (err && err.code) {
+        alert("Redirect Google gagal [" + err.code + "]: " + err.message);
+      }
+    });
 
   document.getElementById("btn-google-open")?.addEventListener("click", () => {
     if (isClonedOrSuspiciousApp()) return showBlockedNotice();
@@ -269,7 +291,7 @@ function initPanTalkApp() {
       const profileData = {
         uid: user.uid, pantalkId: shortId, nickname, username: nickname, gender: selectedGender,
         dob: `${dobState.year}-${String(dobState.month+1).padStart(2,"0")}-${String(dobState.day).padStart(2,"0")}`,
-        avatar: selectedAvatarData, coins: NEW_USER_BONUS_COINS, diamonds: 0, deviceId, createdAt: Date.now()
+        avatar: selectedAvatarData, diamonds: 0, deviceId, createdAt: Date.now()
       };
       await fbDb.ref("users/" + user.uid).set(profileData);
       enterLobby(profileData);
@@ -339,7 +361,7 @@ function initPanTalkApp() {
   document.getElementById("btn-confirm-edit-profile")?.addEventListener("click", async () => {
     const user = fbAuth.currentUser;
     const newName = (document.getElementById("edit-input-nickname")?.value || "").trim();
-    if (!user || !newName) return;
+    if (!user || !newName || !activeUserProfile) return;
     try {
       const updates = { nickname: newName, username: newName };
       if (editAvatarData) updates.avatar = editAvatarData;
@@ -349,15 +371,6 @@ function initPanTalkApp() {
       document.getElementById("edit-profile-modal")?.classList.add("hidden");
     } catch (err) {
       alert("Gagal memperbarui profil: " + err.message);
-    }
-  });
-
-  document.getElementById("input-exchange-diamond")?.addEventListener("input", (e) => {
-    const val = Math.max(0, Number(e.target.value || 0));
-    const netCoins = Math.floor(val * 0.55);
-    const previewEl = document.getElementById("exchange-preview");
-    if (previewEl) {
-      previewEl.textContent = `Diterima: ${netCoins.toLocaleString("id-ID")} Koin (potongan 45%)`;
     }
   });
 
@@ -400,17 +413,10 @@ function initPanTalkApp() {
       alert("Gagal memuat data akun: " + err.message);
     }
   });
-    renderDobWheels();
+
+  renderDobWheels();
   detectRegionByIP();
 }
-
-function readImage(file, cb) {
-  if (!file) return;
-  const r = new FileReader();
-  r.onload = (ev) => cb(ev.target.result);
-  r.readAsDataURL(file);
-}
-
 window.switchLobbyTab = function(tabName) {
   ["rooms","moment","message","profile"].forEach(t => {
     document.getElementById("tab-" + t)?.classList.toggle("hidden", t !== tabName);
@@ -563,37 +569,6 @@ function listenToLobbyRooms() {
   });
 }
 
-function getSavedGoogleAccounts() { try { return JSON.parse(localStorage.getItem("pantalk_google_accounts") || "[]"); } catch { return []; } }
-function saveGoogleAccountHistory(u) {
-  if (!u || !u.email) return;
-  const list = getSavedGoogleAccounts().filter(a => a.email !== u.email);
-  list.unshift({ name: u.displayName || u.email.split("@")[0], email: u.email, photo: u.photoURL || "" });
-  localStorage.setItem("pantalk_google_accounts", JSON.stringify(list.slice(0, 8)));
-}
-function renderInAppGoogleSheet() {
-  const el = document.getElementById("saved-google-accounts");
-  if (!el) return;
-  el.innerHTML = "";
-  getSavedGoogleAccounts().forEach((acc, i) => {
-    const row = document.createElement("button");
-    row.type = "button"; row.className = "sheet-account-row";
-    const safePhoto = acc.photo ? String(acc.photo).replace(/"/g, "&quot;") : "";
-    row.innerHTML = `<div class="sheet-avatar-circle" style="background:${GOOGLE_AVATAR_COLORS[i%5]}">${safePhoto ? `<img src="${safePhoto}" alt="">` : escapeHtml((acc.name || "U")[0].toUpperCase())}</div><div><div class="sheet-acc-name">${escapeHtml(acc.name)}</div><div class="sheet-acc-email">${escapeHtml(acc.email)}</div></div>`;
-    row.onclick = () => { document.getElementById("inapp-google-sheet")?.classList.add("hidden"); triggerGoogleSignIn(acc.email); };
-    el.appendChild(row);
-  });
-}
-
-function triggerGoogleSignIn(loginHintEmail = null) {
-  const provider = new firebase.auth.GoogleAuthProvider();
-  const params = { prompt: "select_account" };
-  if (loginHintEmail) params.login_hint = loginHintEmail;
-  provider.setCustomParameters(params);
-  fbAuth.signInWithPopup(provider).then(res => saveGoogleAccountHistory(res.user)).catch(err => {
-    if (err.code === "auth/popup-blocked") fbAuth.signInWithRedirect(provider);
-    else if (err.code !== "auth/popup-closed-by-user") alert("Login Google gagal: " + err.message);
-  });
-}
 function applyLanguage(lang) {
   currentLang = I18N[lang] ? lang : "en";
   const t = I18N[currentLang];
