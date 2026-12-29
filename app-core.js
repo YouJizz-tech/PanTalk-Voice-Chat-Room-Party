@@ -2,9 +2,204 @@ const fbAuth = typeof auth !== "undefined" ? auth : firebase.auth();
 const fbDb = typeof db !== "undefined" ? db : firebase.database();
 
 const I18N = {
-  id: { dir: "ltr", subtitle: "Ruang Obrolan Suara & Pesta", google: "Lanjutkan dengan Google", fb: "Lanjutkan dengan Facebook", or: "ATAU", phone: "Masuk dengan Nomor Telepon", googleLoading: "Memuat akun Google...", sheetTitle: "Pilih akun", sheetSub: "untuk melanjutkan ke PanTalk", useAnother: "Gunakan akun lain", sheetFooter: "Untuk melanjutkan, Google akan membagikan nama, alamat email, dan foto profil Anda dengan PanTalk.", sendOtp: "Kirim Kode OTP", verifyOtp: "Verifikasi & Masuk", backLogin: "← Kembali ke Pilihan Login", terms: "Saya menyetujui Ketentuan Layanan & Kebijakan Privasi", setupProfile: "Lengkapi Profil Anda", changePhoto: "Ganti Foto Profil", nicknameLbl: "Nama Panggilan", genderLbl: "Jenis Kelamin", dobLbl: "Tanggal Lahir", saveProfile: "Masuk ke PanTalk", welcome: "Ruang obrolan suara resmi", months: ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"] },
-  en: { dir: "ltr", subtitle: "Voice Chat Rooms & Party", google: "Continue with Google", fb: "Continue with Facebook", or: "OR", phone: "Sign in with Phone Number", googleLoading: "Loading Google accounts...", sheetTitle: "Choose an account", sheetSub: "to continue to PanTalk", useAnother: "Use another account", sheetFooter: "To continue, Google will share your name, email address, and profile picture with PanTalk.", sendOtp: "Send OTP Code", verifyOtp: "Verify & Sign In", backLogin: "← Back to Login Options", terms: "I agree to the Terms of Service & Privacy Policy", setupProfile: "Complete Your Profile", changePhoto: "Change Profile Photo", nicknameLbl: "Nickname", genderLbl: "Gender", dobLbl: "Date of Birth", saveProfile: "Enter PanTalk", welcome: "Official voice chat room", months: ["January","February","March","April","May","June","July","August","September","October","November","December"] },
-  ar: { dir: "rtl", subtitle: "غرف الدردشة الصوتية والحفلات", google: "المتابعة باستخدام Google", fb: "المتابعة باستخدام Facebook", or: "أو", phone: "تسجيل الدخول برقم الهاتف", googleLoading: "جارٍ تحميل حسابات Google...", sheetTitle: "اختيار حساب", sheetSub: "للمتابعة إلى PanTalk", useAnother: "استخدام حساب آخر", sheetFooter: "للمتابعة، ستشارك Google اسمك وعنوان بريدك الإلكتروني وصورة ملفك الشخصي مع PanTalk.", sendOtp: "إرسال رمز التحقق", verifyOtp: "تأكيد والدخول", backLogin: "→ العودة إلى خيارات الدخول", terms: "أوافق على شروط الخدمة وسياسة الخصوصية", setupProfile: "أكمل ملفك الشخصي", changePhoto: "تغيير الصورة الشخصية", nicknameLbl: "الاسم المستعار", genderLbl: "الجنس", dobLbl: "تاريخ الميلاد", saveProfile: "الدخول إلى PanTalk", welcome: "غرفة الدردشة الصوتية الرسمية", months: ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"] }
+  id: {
+    dir: "ltr",
+    subtitle: "Ruang Obrolan Suara & Pesta",
+    google: "Lanjutkan dengan Google",
+    fb: "Lanjutkan dengan Facebook",
+    or: "ATAU",
+    phone: "Masuk dengan Nomor Telepon",
+    googleLoading: "Memuat akun Google...",
+    sheetTitle: "Pilih akun",
+    sheetSub: "untuk melanjutkan ke PanTalk",
+    useAnother: "Gunakan akun lain",
+    sheetFooter: "Untuk melanjutkan, Google akan membagikan nama, alamat email, dan foto profil Anda dengan PanTalk.",
+    sendOtp: "Kirim Kode OTP",
+    verifyOtp: "Verifikasi & Masuk",
+    backLogin: "← Kembali ke Pilihan Login",
+    terms: "Saya menyetujui Ketentuan Layanan & Kebijakan Privasi",
+    setupProfile: "Lengkapi Profil Anda",
+    changePhoto: "Ganti Foto Profil",
+    nicknameLbl: "Nama Panggilan",
+    genderLbl: "Jenis Kelamin",
+    dobLbl: "Tanggal Lahir",
+    saveProfile: "Masuk ke PanTalk",
+    welcome: "Ruang obrolan suara resmi",
+    months: ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"],
+    checkinTitle: "Daily Check-in",
+    claim: "Klaim",
+    claimed: "Sudah Diklaim",
+    checkinSuccess: "Check-in Berhasil",
+    dayLabel: "Hari",
+    msgTitle: "Message",
+    openFullMsg: "Buka Penuh",
+    sysMsgTitle: "Pesan Sistem",
+    sysMsgSub: "Naik Level, VIP, Event, SVIP, Koin Top Up masuk & Bonus koin Pengguna baru",
+    officialMsgTitle: "Official PanTalk",
+    officialMsgSub: "Pesan resmi mengenai fitur & update",
+    sysReadonlyNote: "Pesan sistem tidak dapat dibalas.",
+    officialReadonlyNote: "Pesan resmi Official PanTalk tidak dapat dibalas.",
+    sysEmpty: "Belum ada notifikasi sistem (Naik Level, VIP, Event, SVIP, Koin Top Up masuk, atau Bonus koin Pengguna baru).",
+    officialEmpty: "Belum ada pesan resmi terbaru mengenai fitur atau update PanTalk.",
+    floatPermTitle: "Izinkan Jendela Mengambang",
+    floatPermDesc: "Izinkan PanTalk menampilkan jendela bulat mengambang agar kamu bisa tetap memantau dan kembali ke ruangan saat berada di Beranda.",
+    allow: "Izinkan",
+    deny: "Tolak",
+    keepRoom: "Simpan (Tetap di Room)",
+    leaveRoom: "Keluar dari Ruangan",
+    roomChatPlaceholder: "Ketik pesan...",
+    loginReqAlert: "Silakan login terlebih dahulu!",
+    seatModalTitle: "Kursi No.",
+    seatInvite: "Undang",
+    seatLock: "Tutup Mic",
+    seatUnlock: "Buka Mic",
+    seatMute: "Matikan Mic",
+    seatUnmute: "Nyalakan Mic",
+    seatSit: "Naik Sendiri",
+    seatKick: "Kick",
+    seatBlock: "Blocked",
+    seatUnblock: "Unblock",
+    seatEmpty: "No.",
+    seatLocked: "Terkunci",
+    seatBlocked: "Ditutup",
+    seatConfirmLeave: "Turun dari kursi mic ini?",
+    seatBlockedAlert: "Kursi ini sedang ditutup oleh pemilik room.",
+    seatLockedAlert: "Kursi ini sedang dikunci oleh pemilik room.",
+    seatInviteOnlyAlert: "Mode mic saat ini memerlukan izin pemilik room.",
+    seatMutedByOwner: "Mikrofon pada kursi ini sedang di-mute oleh pemilik room."
+  },
+  en: {
+    dir: "ltr",
+    subtitle: "Voice Chat Rooms & Party",
+    google: "Continue with Google",
+    fb: "Continue with Facebook",
+    or: "OR",
+    phone: "Sign in with Phone Number",
+    googleLoading: "Loading Google accounts...",
+    sheetTitle: "Choose an account",
+    sheetSub: "to continue to PanTalk",
+    useAnother: "Use another account",
+    sheetFooter: "To continue, Google will share your name, email address, and profile picture with PanTalk.",
+    sendOtp: "Send OTP Code",
+    verifyOtp: "Verify & Sign In",
+    backLogin: "← Back to Login Options",
+    terms: "I agree to the Terms of Service & Privacy Policy",
+    setupProfile: "Complete Your Profile",
+    changePhoto: "Change Profile Photo",
+    nicknameLbl: "Nickname",
+    genderLbl: "Gender",
+    dobLbl: "Date of Birth",
+    saveProfile: "Enter PanTalk",
+    welcome: "Official voice chat room",
+    months: ["January","February","March","April","May","June","July","August","September","October","November","December"],
+    checkinTitle: "Daily Check-in",
+    claim: "Claim",
+    claimed: "Claimed",
+    checkinSuccess: "Check-in Complete",
+    dayLabel: "Day",
+    msgTitle: "Messages",
+    openFullMsg: "Full View",
+    sysMsgTitle: "System Messages",
+    sysMsgSub: "Level Up, VIP, Events, SVIP, Top-up Coins & New User Bonus",
+    officialMsgTitle: "Official PanTalk",
+    officialMsgSub: "Official messages about features & updates",
+    sysReadonlyNote: "System messages are read-only.",
+    officialReadonlyNote: "Official PanTalk messages are read-only.",
+    sysEmpty: "No system notifications yet (Level Up, VIP, Events, SVIP, Top-up Coins, or New User Bonus).",
+    officialEmpty: "No official messages regarding features or updates yet.",
+    floatPermTitle: "Allow Floating Window",
+    floatPermDesc: "Allow PanTalk to display a floating circular bubble so you can stay connected and return to the room from Home.",
+    allow: "Allow",
+    deny: "Deny",
+    keepRoom: "Minimize (Stay in Room)",
+    leaveRoom: "Leave Room",
+    roomChatPlaceholder: "Type a message...",
+    loginReqAlert: "Please sign in first!",
+    seatModalTitle: "Seat No.",
+    seatInvite: "Invite",
+    seatLock: "Close Mic",
+    seatUnlock: "Open Mic",
+    seatMute: "Mute Mic",
+    seatUnmute: "Unmute Mic",
+    seatSit: "Take Seat",
+    seatKick: "Kick",
+    seatBlock: "Blocked",
+    seatUnblock: "Unblock",
+    seatEmpty: "No.",
+    seatLocked: "Locked",
+    seatBlocked: "Blocked",
+    seatConfirmLeave: "Step down from this mic seat?",
+    seatBlockedAlert: "This seat is blocked by the room owner.",
+    seatLockedAlert: "This seat is locked by the room owner.",
+    seatInviteOnlyAlert: "Current mic mode requires the room owner's permission.",
+    seatMutedByOwner: "This seat's microphone is muted by the room owner."
+  },
+  ar: {
+    dir: "rtl",
+    subtitle: "غرف الدردشة الصوتية والحفلات",
+    google: "المتابعة باستخدام Google",
+    fb: "المتابعة باستخدام Facebook",
+    or: "أو",
+    phone: "تسجيل الدخول برقم الهاتف",
+    googleLoading: "جارٍ تحميل حسابات Google...",
+    sheetTitle: "اختيار حساب",
+    sheetSub: "للمتابعة إلى PanTalk",
+    useAnother: "استخدام حساب آخر",
+    sheetFooter: "للمتابعة، ستشارك Google اسمك وعنوان بريدك الإلكتروني وصورة ملفك الشخصي مع PanTalk.",
+    sendOtp: "إرسال رمز التحقق",
+    verifyOtp: "تأكيد والدخول",
+    backLogin: "→ العودة إلى خيارات الدخول",
+    terms: "أوافق على شروط الخدمة وسياسة الخصوصية",
+    setupProfile: "أكمل ملفك الشخصي",
+    changePhoto: "تغيير الصورة الشخصية",
+    nicknameLbl: "الاسم المستعار",
+    genderLbl: "الجنس",
+    dobLbl: "تاريخ الميلاد",
+    saveProfile: "الدخول إلى PanTalk",
+    welcome: "غرفة الدردشة الصوتية الرسمية",
+    months: ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"],
+    checkinTitle: "Daily Check-in",
+    claim: "استلام",
+    claimed: "تم الاستلام",
+    checkinSuccess: "تم تسجيل الدخول",
+    dayLabel: "اليوم",
+    msgTitle: "الرسائل",
+    openFullMsg: "عرض كامل",
+    sysMsgTitle: "رسائل النظام",
+    sysMsgSub: "ترقية المستوى، VIP، الفعاليات، SVIP، شحن العملات ومكافأة المستخدم الجديد",
+    officialMsgTitle: "PanTalk الرسمي",
+    officialMsgSub: "رسائل رسمية حول الميزات والتحديثات",
+    sysReadonlyNote: "رسائل النظام للقراءة فقط.",
+    officialReadonlyNote: "رسائل PanTalk الرسمية للقراءة فقط.",
+    sysEmpty: "لا توجد إشعارات نظام بعد.",
+    officialEmpty: "لا توجد رسائل رسمية جديدة حول الميزات أو التحديثات.",
+    floatPermTitle: "السماح بالنافذة العائمة",
+    floatPermDesc: "اسمح لـ PanTalk بعرض نافذة دائرية عائمة للبقاء متصلاً والعودة إلى الغرفة من الصفحة الرئيسية.",
+    allow: "سماح",
+    deny: "رفض",
+    keepRoom: "تصغير (البقاء في الغرفة)",
+    leaveRoom: "مغادرة الغرفة",
+    roomChatPlaceholder: "اكتب رسالة...",
+    loginReqAlert: "يرجى تسجيل الدخول أولاً!",
+    seatModalTitle: "المقعد رقم",
+    seatInvite: "دعوة",
+    seatLock: "إغلاق المايك",
+    seatUnlock: "فتح المايك",
+    seatMute: "كتم المايك",
+    seatUnmute: "تشغيل المايك",
+    seatSit: "الجلوس بنفسك",
+    seatKick: "طرد",
+    seatBlock: "حظر",
+    seatUnblock: "إلغاء الحظر",
+    seatEmpty: "رقم",
+    seatLocked: "مغلق",
+    seatBlocked: "محظور",
+    seatConfirmLeave: "هل تريد النزول من هذا المقعد؟",
+    seatBlockedAlert: "هذا المقعد محظور من قبل مالك الغرفة.",
+    seatLockedAlert: "هذا المقعد مغلق من قبل مالك الغرفة.",
+    seatInviteOnlyAlert: "وضع المايك الحالي يتطلب إذن مالك الغرفة.",
+    seatMutedByOwner: "مايك هذا المقعد مكتوم من قبل مالك الغرفة."
+  }
 };
 
 const ALLOWED_HOSTS = ["youjizz-tech.github.io", "pantalk-308da.web.app", "pantalk-308da.firebaseapp.com"];
@@ -34,6 +229,10 @@ let dobState = { day: 1, month: 0, year: 2000 };
 let activeUserProfile = null;
 let currentLobbyCategory = "popular";
 let lobbySearchQuery = "";
+
+window.activeUserProfile = null;
+window.getAppLang = () => currentLang;
+window.getI18n = () => I18N[currentLang] || I18N.en;
 
 // Status Google Identity Services (GIS)
 let isGsiInitialized = false;
@@ -210,6 +409,9 @@ window.saveFollowedRoom = function(info) {
   const list = getFollowedRooms().filter(r => r.roomId !== info.roomId);
   list.unshift({ ...info, followedAt: Date.now() });
   localStorage.setItem("pantalk_followed_rooms", JSON.stringify(list));
+};
+window.isRoomFollowed = function(roomId) {
+  return getFollowedRooms().some(r => r.roomId === roomId);
 };
 
 function showBlockedNotice() { document.getElementById("blocked-notice-box")?.classList.remove("hidden"); }
@@ -395,7 +597,6 @@ function initPanTalkApp() {
     setTimeout(() => {
       document.getElementById("google-loading-modal")?.classList.add("hidden");
       renderInAppGoogleSheet();
-      // Buka sheet lebih dulu agar tombol resmi Google ter-render dengan ukuran benar
       document.getElementById("inapp-google-sheet")?.classList.remove("hidden");
       initGoogleIdentitySignIn(true);
     }, 600);
@@ -502,7 +703,6 @@ function initPanTalkApp() {
     document.getElementById("checkin-modal")?.classList.remove("hidden");
   });
 
-  // TAB ATAS BERANDA: Ikuti | Populer | Terkini (di-scope agar tidak bentrok dengan Moment)
   document.querySelectorAll("#header-home-group .top-tab-item").forEach(btn => {
     btn.onclick = () => {
       document.querySelectorAll("#header-home-group .top-tab-item").forEach(b => b.classList.remove("active"));
@@ -516,7 +716,6 @@ function initPanTalkApp() {
     };
   });
 
-  // PENCARIAN ROOM
   document.getElementById("btn-toggle-search")?.addEventListener("click", () => {
     document.getElementById("lobby-search-bar")?.classList.toggle("hidden");
   });
@@ -564,6 +763,7 @@ function initPanTalkApp() {
       if (editAvatarData) updates.avatar = editAvatarData;
       await fbDb.ref("users/" + user.uid).update(updates);
       Object.assign(activeUserProfile, updates);
+      window.activeUserProfile = activeUserProfile;
       enterLobby(activeUserProfile);
       document.getElementById("edit-profile-modal")?.classList.add("hidden");
     } catch (err) {
@@ -571,8 +771,11 @@ function initPanTalkApp() {
     }
   });
 
-  document.getElementById("btn-logout")?.addEventListener("click", () => {
+  document.getElementById("btn-logout")?.addEventListener("click", async () => {
     clearAuthTrace();
+    if (typeof window.leaveVoiceRoom === "function") {
+      try { await window.leaveVoiceRoom(); } catch (e) {}
+    }
     stopAllUserListeners();
     fbAuth.signOut();
   });
@@ -582,6 +785,8 @@ function initPanTalkApp() {
     if (!user) {
       stopAllUserListeners();
       activeUserProfile = null;
+      window.activeUserProfile = null;
+      document.getElementById("floating-room-bubble")?.classList.add("hidden");
       showLastAuthTraceIfAny();
       return switchScreen("auth-screen");
     }
@@ -621,9 +826,8 @@ function initPanTalkApp() {
   renderDobWheels();
   detectRegionByIP();
 }
-
 // ========================================================
-// NAVIGASI TAB & HEADER DINAMIS (Beranda | Moment | Message | Profil)
+// NAVIGASI TAB & HEADER DINAMIS
 // ========================================================
 window.switchLobbyTab = function(tabName) {
   ["rooms","moment","message","profile"].forEach(t => {
@@ -698,7 +902,7 @@ window.openRankingModal = function(type) {
 };
 
 window.closeAllSheets = function() {
-  ["gift-drawer","game-drawer","extra-box-drawer","room-settings-modal","room-share-modal","seat-action-modal"].forEach(id => {
+  ["gift-drawer","game-drawer","extra-box-drawer","room-settings-modal","room-share-modal","seat-action-modal","room-message-sheet"].forEach(id => {
     document.getElementById(id)?.classList.add("hidden");
   });
 };
@@ -800,6 +1004,7 @@ function listenToLobbyRooms() {
     renderLobbyRooms();
   });
 }
+
 function applyLanguage(lang) {
   currentLang = I18N[lang] ? lang : "en";
   const t = I18N[currentLang];
@@ -807,6 +1012,7 @@ function applyLanguage(lang) {
   document.documentElement.dir = t.dir;
   document.querySelectorAll(".srv-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === currentLang));
   const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+
   setText("app-subtitle", t.subtitle);
   setText("txt-google-login", t.google);
   setText("txt-fb-login", t.fb);
@@ -828,12 +1034,44 @@ function applyLanguage(lang) {
   setText("txt-dob-lbl", t.dobLbl);
   setText("btn-save-profile", t.saveProfile);
   setText("lobby-welcome-msg", t.welcome);
+
+  // Daily Check-in
+  setText("checkin-modal-title", t.checkinTitle);
+  setText("checkin-success-title", t.checkinSuccess);
+
+  // Message (Lobby & Room Sheet)
+  setText("lobby-msg-header-title", t.msgTitle);
+  setText("lobby-sys-msg-title", t.sysMsgTitle);
+  setText("lobby-sys-msg-sub", t.sysMsgSub);
+  setText("lobby-official-msg-title", t.officialMsgTitle);
+  setText("lobby-official-msg-sub", t.officialMsgSub);
+  setText("room-msg-sheet-title", t.msgTitle);
+  setText("room-msg-open-full", t.openFullMsg);
+  setText("room-sys-msg-title", t.sysMsgTitle);
+  setText("room-sys-msg-sub", t.sysMsgSub);
+  setText("room-official-msg-title", t.officialMsgTitle);
+  setText("room-official-msg-sub", t.officialMsgSub);
+
+  // Simpan / Keluar & Izin Jendela Mengambang
+  setText("btn-exit-keep", t.keepRoom);
+  setText("btn-exit-quit", t.leaveRoom);
+  setText("float-perm-title", t.floatPermTitle);
+  setText("float-perm-desc", t.floatPermDesc);
+  setText("btn-float-allow", t.allow);
+  setText("btn-float-deny", t.deny);
+
+  const chatInp = document.getElementById("room-chat-input");
+  if (chatInp) chatInp.placeholder = t.roomChatPlaceholder;
+
   renderDobWheels();
+  renderCheckinGrid();
+  if (typeof window.refreshRoomLocale === "function") window.refreshRoomLocale();
 }
 
 function detectRegionByIP() {
-  const lang = (navigator.language || "id").toLowerCase();
-  applyLanguage(lang.startsWith("ar") ? "ar" : (lang.startsWith("en") ? "en" : "id"));
+  const raw = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+  const lang = raw.toLowerCase();
+  applyLanguage(lang.startsWith("ar") ? "ar" : (lang.startsWith("id") ? "id" : "en"));
 }
 
 function renderDobWheels() {
@@ -873,6 +1111,7 @@ function switchScreen(id) {
 function enterLobby(p) {
   clearAuthTrace();
   activeUserProfile = p;
+  window.activeUserProfile = p;
   const uid = p.uid || fbAuth.currentUser?.uid;
   const name = p.nickname || p.username || "User";
   const avatar = p.avatar || "assets/logo-pantalk.jpg";
@@ -909,7 +1148,7 @@ function enterLobby(p) {
 }
 
 // ========================================================
-// CHECK-IN HARIAN (Tanpa hadiah koin sementara)
+// DAILY CHECK-IN (Judul: Daily Check-in | Tombol: Klaim)
 // ========================================================
 function getTodayKey() {
   const d = new Date();
@@ -934,16 +1173,18 @@ function getCheckinState() {
 
 function renderCheckinGrid() {
   const grid = document.getElementById("checkin-days-grid");
-  const streakTxt = document.getElementById("checkin-streak-text");
+  const titleEl = document.getElementById("checkin-modal-title");
   const btn = document.getElementById("btn-claim-checkin");
   if (!grid) return;
+
+  const t = window.getI18n();
+  if (titleEl) titleEl.textContent = t.checkinTitle;
 
   const state = getCheckinState();
   const today = getTodayKey();
   const alreadyClaimed = state.lastDate === today;
   const currentDayIndex = alreadyClaimed ? Math.max(0, state.streak - 1) : state.streak % 7;
 
-  if (streakTxt) streakTxt.textContent = `Sudah check-in ${state.streak} hari`;
   grid.innerHTML = Array.from({ length: 7 }, (_, idx) => {
     const isClaimed = alreadyClaimed ? idx < state.streak : idx < (state.streak % 7);
     const isToday = !alreadyClaimed && idx === currentDayIndex;
@@ -957,7 +1198,7 @@ function renderCheckinGrid() {
 
   if (btn) {
     btn.disabled = alreadyClaimed;
-    btn.textContent = alreadyClaimed ? "Sudah check-in" : `Check-in Hari ${currentDayIndex + 1}`;
+    btn.textContent = alreadyClaimed ? t.claimed : t.claim;
     btn.onclick = () => {
       if (alreadyClaimed || !activeUserProfile || !fbAuth.currentUser) return;
       const newStreak = (state.streak % 7) + 1;
@@ -965,14 +1206,13 @@ function renderCheckinGrid() {
       renderCheckinGrid();
 
       const amtEl = document.getElementById("checkin-popup-amount");
-      if (amtEl) amtEl.textContent = `Hari ${currentDayIndex + 1}`;
+      if (amtEl) amtEl.textContent = `${t.dayLabel} ${currentDayIndex + 1}`;
       document.getElementById("checkin-success-popup")?.classList.remove("hidden");
     };
   }
 }
-
 // ========================================================
-// DOMPET (Koin, Payment & Exchange dikosongkan sementara)
+// DOMPET
 // ========================================================
 function getWalletLogs(key) {
   try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch { return []; }
@@ -1016,7 +1256,7 @@ window.switchDetailTab = function(tab) {
 };
 
 // ========================================================
-// PESAN BACA-SAJA: PESAN SISTEM & OFFICIAL PANTALK (TANPA BALAS)
+// PESAN BACA-SAJA: PESAN SISTEM & OFFICIAL PANTALK
 // ========================================================
 function getStoredMessages(key, allowedTypes) {
   try {
@@ -1081,24 +1321,26 @@ function renderReadOnlyInboxModal(title, items, typeLabels, emptyText, readonlyN
 }
 
 window.openSystemMessageView = function() {
+  const t = window.getI18n();
   const items = getStoredMessages("pantalk_system_messages", SYSTEM_NOTIF_TYPES);
   renderReadOnlyInboxModal(
-    "Pesan Sistem",
+    t.sysMsgTitle,
     items,
     SYSTEM_TYPE_LABELS,
-    "Belum ada notifikasi sistem (Naik Level, VIP, Event, SVIP, Koin Top Up masuk, atau Bonus koin Pengguna baru).",
-    "Pesan sistem tidak dapat dibalas."
+    t.sysEmpty,
+    t.sysReadonlyNote
   );
 };
 
 window.openOfficialMessageView = function() {
+  const t = window.getI18n();
   const items = getStoredMessages("pantalk_official_updates", OFFICIAL_MSG_TYPES);
   renderReadOnlyInboxModal(
-    "Official PanTalk",
+    t.officialMsgTitle,
     items,
     { update: "Update Resmi" },
-    "Belum ada pesan resmi terbaru mengenai fitur atau update PanTalk.",
-    "Pesan resmi Official PanTalk tidak dapat dibalas."
+    t.officialEmpty,
+    t.officialReadonlyNote
   );
 };
 
@@ -1108,7 +1350,7 @@ window.openSimplePageModal = function(title, body) {
     [{ type: "update", title, text: body, time: "" }],
     { update: "Info" },
     "",
-    "Pesan ini hanya dapat dibaca."
+    window.getI18n().officialReadonlyNote
   );
 };
 
@@ -1119,16 +1361,6 @@ window.openLevelModal = function() {
 window.openShopModal = function() {
   document.getElementById("shop-modal")?.classList.remove("hidden");
 };
-
-// Sinkronisasi tanda centang hijau pada tombol Check-In di Beranda (jika elemen badge tersedia)
-setInterval(() => {
-  const btn = document.getElementById("btn-claim-checkin");
-  const badge = document.getElementById("fab-checkin-badge");
-  if (btn && badge) {
-    const claimed = /sudah/i.test(btn.textContent || "");
-    badge.classList.toggle("hidden", !claimed);
-  }
-}, 1000);
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPanTalkApp);
 else initPanTalkApp();
