@@ -12,6 +12,17 @@ const GOOGLE_WEB_CLIENT_ID = "896153022044-4b4mjm3irdjsedp7ct31349r5p0iqgl0.apps
 const GOOGLE_AVATAR_COLORS = ["#8e24aa", "#d84315", "#00897b", "#1e88e5", "#c2185b"];
 const REGION_FLAGS = { ID:"🇮🇩", MY:"🇲🇾", TW:"🇹🇼", HK:"🇭🇰", VN:"🇻🇳", IN:"🇮🇳", BD:"🇧🇩", PK:"🇵🇰", AR:"🇸🇦", ALL:"🌐" };
 
+const SYSTEM_NOTIF_TYPES = ["level", "vip", "event", "svip", "topup", "new_user_bonus"];
+const SYSTEM_TYPE_LABELS = {
+  level: "Naik Level",
+  vip: "VIP",
+  event: "Event",
+  svip: "SVIP",
+  topup: "Koin Top Up Masuk",
+  new_user_bonus: "Bonus Koin Pengguna Baru"
+};
+const OFFICIAL_MSG_TYPES = ["update"];
+
 let currentLang = "id";
 let selectedGender = "male";
 let selectedAvatarData = "assets/logo-pantalk.jpg";
@@ -348,6 +359,7 @@ function triggerGoogleSignIn(loginHintEmail = null) {
       alert("Info Login Google [" + code + "]: " + msg);
     });
 }
+
 function initPanTalkApp() {
   if (isClonedOrSuspiciousApp()) showBlockedNotice();
 
@@ -490,10 +502,10 @@ function initPanTalkApp() {
     document.getElementById("checkin-modal")?.classList.remove("hidden");
   });
 
-  // TAB ATAS V8: Ikuti | Populer | Terkini
-  document.querySelectorAll(".top-tab-item").forEach(btn => {
+  // TAB ATAS BERANDA: Ikuti | Populer | Terkini (di-scope agar tidak bentrok dengan Moment)
+  document.querySelectorAll("#header-home-group .top-tab-item").forEach(btn => {
     btn.onclick = () => {
-      document.querySelectorAll(".top-tab-item").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll("#header-home-group .top-tab-item").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       currentLobbyCategory = btn.dataset.cat;
       const isPop = currentLobbyCategory === "popular";
@@ -609,11 +621,39 @@ function initPanTalkApp() {
   renderDobWheels();
   detectRegionByIP();
 }
+
+// ========================================================
+// NAVIGASI TAB & HEADER DINAMIS (Beranda | Moment | Message | Profil)
+// ========================================================
 window.switchLobbyTab = function(tabName) {
   ["rooms","moment","message","profile"].forEach(t => {
     document.getElementById("tab-" + t)?.classList.toggle("hidden", t !== tabName);
     document.getElementById("nav-btn-" + t)?.classList.toggle("active", t === tabName);
   });
+
+  const topHeader = document.getElementById("lobby-top-header");
+  const gHome = document.getElementById("header-home-group");
+  const gMoment = document.getElementById("header-moment-group");
+  const gMsg = document.getElementById("header-message-group");
+  const searchBar = document.getElementById("lobby-search-bar");
+  const fabCheckin = document.getElementById("btn-open-checkin");
+
+  if (topHeader) {
+    topHeader.classList.toggle("hidden", tabName === "profile");
+    topHeader.style.display = tabName === "profile" ? "none" : "";
+  }
+  if (gHome) gHome.classList.toggle("hidden", tabName !== "rooms");
+  if (gMoment) gMoment.classList.toggle("hidden", tabName !== "moment");
+  if (gMsg) gMsg.classList.toggle("hidden", tabName !== "message");
+  if (searchBar && tabName !== "rooms") searchBar.classList.add("hidden");
+  if (fabCheckin) fabCheckin.classList.toggle("hidden", tabName !== "rooms");
+};
+
+window.switchMomentTab = function(cat, btn) {
+  document.querySelectorAll("#header-moment-group .top-tab-item").forEach(b => b.classList.remove("active"));
+  btn?.classList.add("active");
+  document.getElementById("moment-pane-popular")?.classList.toggle("hidden", cat !== "popular");
+  document.getElementById("moment-pane-follow")?.classList.toggle("hidden", cat !== "follow");
 };
 
 window.openMyPersonalRoom = function() {
@@ -760,7 +800,6 @@ function listenToLobbyRooms() {
     renderLobbyRooms();
   });
 }
-
 function applyLanguage(lang) {
   currentLang = I18N[lang] ? lang : "en";
   const t = I18N[currentLang];
@@ -860,6 +899,7 @@ function enterLobby(p) {
 
   listenActiveUserWallet(uid);
   listenToLobbyRooms();
+  window.switchLobbyTab("rooms");
   switchScreen("screen-main");
   renderCheckinGrid();
   const state = getCheckinState();
@@ -975,54 +1015,101 @@ window.switchDetailTab = function(tab) {
     : `<div style="text-align:center;color:#94a3b8;padding:20px;font-size:12px;">Belum ada riwayat.</div>`;
 };
 
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPanTalkApp);
-else initPanTalkApp();
+// ========================================================
+// PESAN BACA-SAJA: PESAN SISTEM & OFFICIAL PANTALK (TANPA BALAS)
+// ========================================================
+function getStoredMessages(key, allowedTypes) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(item => item && allowedTypes.includes(item.type));
+  } catch {
+    return [];
+  }
+}
 
-/* =========================================
-   HANDLER v11: HEADER DINAMIS, MOMENT, MESSAGE, PROFIL, TOKO & CHECK-IN FAB
-   ========================================= */
-const _origSwitchLobbyTab = window.switchLobbyTab;
-window.switchLobbyTab = function(tabName) {
-  if (typeof _origSwitchLobbyTab === "function") _origSwitchLobbyTab(tabName);
-
-  const gHome = document.getElementById("header-home-group");
-  const gMoment = document.getElementById("header-moment-group");
-  const gMsg = document.getElementById("header-message-group");
-  const topHeader = document.getElementById("lobby-top-header");
-  const fabCheckin = document.getElementById("btn-open-checkin");
-  const fabMoment = document.getElementById("btn-open-create-moment");
-
-  if (gHome) gHome.classList.toggle("hidden", tabName !== "rooms");
-  if (gMoment) gMoment.classList.toggle("hidden", tabName !== "moment");
-  if (gMsg) gMsg.classList.toggle("hidden", tabName !== "message");
-  if (topHeader) topHeader.classList.toggle("hidden", tabName === "profile");
-
-  if (fabCheckin) fabCheckin.classList.toggle("hidden", tabName !== "rooms");
-  if (fabMoment) fabMoment.classList.toggle("hidden", tabName !== "moment");
+window.addSystemNotification = function(type, title, text) {
+  if (!SYSTEM_NOTIF_TYPES.includes(type)) return false;
+  const list = getStoredMessages("pantalk_system_messages", SYSTEM_NOTIF_TYPES);
+  list.unshift({
+    type,
+    title: String(title || SYSTEM_TYPE_LABELS[type]),
+    text: String(text || ""),
+    time: new Date().toLocaleString("id-ID")
+  });
+  localStorage.setItem("pantalk_system_messages", JSON.stringify(list.slice(0, 50)));
+  return true;
 };
 
-window.switchMomentTab = function(cat, btn) {
-  btn?.parentElement?.querySelectorAll(".top-tab-item").forEach(b => b.classList.remove("active"));
-  btn?.classList.add("active");
+window.addOfficialUpdate = function(title, text) {
+  const list = getStoredMessages("pantalk_official_updates", OFFICIAL_MSG_TYPES);
+  list.unshift({
+    type: "update",
+    title: String(title || "Update PanTalk"),
+    text: String(text || ""),
+    time: new Date().toLocaleString("id-ID")
+  });
+  localStorage.setItem("pantalk_official_updates", JSON.stringify(list.slice(0, 50)));
+  return true;
 };
 
-window.switchMessageTab = function(tab, btn) {
-  btn?.parentElement?.querySelectorAll(".top-tab-item").forEach(b => b.classList.remove("active"));
-  btn?.classList.add("active");
-  document.getElementById("msg-pane-message")?.classList.toggle("hidden", tab !== "message");
-  document.getElementById("msg-pane-friends")?.classList.toggle("hidden", tab !== "friends");
-};
+function renderReadOnlyInboxModal(title, items, typeLabels, emptyText, readonlyNote) {
+  const titleEl = document.getElementById("inbox-detail-title");
+  const listEl = document.getElementById("inbox-detail-list");
+  const noteEl = document.getElementById("inbox-detail-readonly-note");
+  if (!listEl) return;
 
-window.openSimplePageModal = function(title, body) {
-  const t = document.getElementById("simple-page-title");
-  const b = document.getElementById("simple-page-body");
-  if (t) t.textContent = title;
-  if (b) b.textContent = body;
-  document.getElementById("simple-page-modal")?.classList.remove("hidden");
+  if (titleEl) titleEl.textContent = title;
+  if (noteEl) noteEl.textContent = readonlyNote;
+
+  if (!items.length) {
+    listEl.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:28px 12px;font-size:13px;line-height:1.5;">${escapeHtml(emptyText)}</div>`;
+  } else {
+    listEl.innerHTML = items.map(item => `
+      <div style="background:rgba(30,41,59,0.85);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+          <span style="font-size:11px;font-weight:700;color:#38bdf8;">${escapeHtml(typeLabels[item.type] || "Info")}</span>
+          <small style="font-size:11px;color:#64748b;">${escapeHtml(item.time || "")}</small>
+        </div>
+        <strong style="display:block;font-size:14px;color:#f8fafc;margin-bottom:3px;">${escapeHtml(item.title || "")}</strong>
+        <p style="font-size:13px;color:#cbd5e1;margin:0;line-height:1.45;">${escapeHtml(item.text || "")}</p>
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("inbox-detail-modal")?.classList.remove("hidden");
+}
+
+window.openSystemMessageView = function() {
+  const items = getStoredMessages("pantalk_system_messages", SYSTEM_NOTIF_TYPES);
+  renderReadOnlyInboxModal(
+    "Pesan Sistem",
+    items,
+    SYSTEM_TYPE_LABELS,
+    "Belum ada notifikasi sistem (Naik Level, VIP, Event, SVIP, Koin Top Up masuk, atau Bonus koin Pengguna baru).",
+    "Pesan sistem tidak dapat dibalas."
+  );
 };
 
 window.openOfficialMessageView = function() {
-  window.openSimplePageModal("Pesan Official PanTalk", "Selamat datang di PanTalk! Informasi resmi dan pembaruan penting akan ditampilkan di sini.");
+  const items = getStoredMessages("pantalk_official_updates", OFFICIAL_MSG_TYPES);
+  renderReadOnlyInboxModal(
+    "Official PanTalk",
+    items,
+    { update: "Update Resmi" },
+    "Belum ada pesan resmi terbaru mengenai fitur atau update PanTalk.",
+    "Pesan resmi Official PanTalk tidak dapat dibalas."
+  );
+};
+
+window.openSimplePageModal = function(title, body) {
+  renderReadOnlyInboxModal(
+    title,
+    [{ type: "update", title, text: body, time: "" }],
+    { update: "Info" },
+    "",
+    "Pesan ini hanya dapat dibaca."
+  );
 };
 
 window.openLevelModal = function() {
@@ -1033,24 +1120,7 @@ window.openShopModal = function() {
   document.getElementById("shop-modal")?.classList.remove("hidden");
 };
 
-window.submitNewMoment = function() {
-  const txtEl = document.getElementById("input-moment-text");
-  const text = (txtEl?.value || "").trim();
-  if (!text) return alert("Tulis teks terlebih dahulu.");
-  const feed = document.getElementById("moment-feed-list");
-  if (feed) {
-    const card = document.createElement("div");
-    card.className = "glass-card-3d";
-    card.style.marginBottom = "10px";
-    card.style.padding = "14px";
-    card.innerHTML = `<strong style="color:#38bdf8;">Moment Saya</strong><p style="margin-top:6px;font-size:14px;">${escapeHtml(text)}</p>`;
-    feed.prepend(card);
-  }
-  if (txtEl) txtEl.value = "";
-  document.getElementById("create-moment-modal")?.classList.add("hidden");
-};
-
-// Sinkronisasi tanda centang hijau pada tombol Check-In melayang di Home
+// Sinkronisasi tanda centang hijau pada tombol Check-In di Beranda (jika elemen badge tersedia)
 setInterval(() => {
   const btn = document.getElementById("btn-claim-checkin");
   const badge = document.getElementById("fab-checkin-badge");
@@ -1059,3 +1129,6 @@ setInterval(() => {
     badge.classList.toggle("hidden", !claimed);
   }
 }, 1000);
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPanTalkApp);
+else initPanTalkApp();
