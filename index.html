@@ -100,7 +100,7 @@
         </div>
         <div id="saved-google-accounts" class="sheet-accounts-list"></div>
         <div id="google-gsi-btn-wrap" style="display:flex;justify-content:center;margin:14px 0;"></div>
-          <button type="button" id="btn-google-new-account" class="sheet-account-row use-another-row">
+        <button type="button" id="btn-google-new-account" class="sheet-account-row use-another-row">
           <div class="sheet-avatar-circle add-acc-icon">+</div>
           <div class="sheet-acc-details">
             <div class="sheet-acc-name" id="txt-use-another">Gunakan akun lain</div>
@@ -152,24 +152,46 @@
   </section>
 
   <!-- ==========================================
-       3. LAYAR UTAMA / LOBBY (BERSIH v10)
+       3. LAYAR UTAMA / LOBBY
        ========================================== -->
   <section id="screen-main" class="screen hidden">
-    <!-- HEADER MINIMALIS: Ikuti | Populer | Terkini  ---  🎁 🔍 🏠+ -->
-    <header class="top-bar-clean">
-      <div class="top-nav-tabs">
-        <button type="button" class="top-tab-item" data-cat="follow">Ikuti</button>
-        <button type="button" class="top-tab-item active" data-cat="popular">Populer</button>
-        <button type="button" class="top-tab-item" data-cat="recent">Terkini</button>
+    <!-- HEADER DINAMIS: Beranda | Moment | Message (Disembunyikan total di Profil) -->
+    <header id="lobby-top-header" class="top-bar-clean">
+      <!-- 1. BERANDA (Tampilan tetap sama) -->
+      <div id="header-home-group" style="width:100%;">
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+          <div class="top-nav-tabs">
+            <button type="button" class="top-tab-item" data-cat="follow">Ikuti</button>
+            <button type="button" class="top-tab-item active" data-cat="popular">Populer</button>
+            <button type="button" class="top-tab-item" data-cat="recent">Terkini</button>
+          </div>
+          <div class="top-nav-actions">
+            <button type="button" id="btn-open-checkin" class="icon-circle-clean" title="Check-In Harian">🎁</button>
+            <button type="button" id="btn-toggle-search" class="icon-circle-clean" title="Cari Room">🔍</button>
+            <button type="button" id="btn-open-create-room" class="home-plus-btn" title="Buat Room">🏠+</button>
+          </div>
+        </div>
       </div>
-      <div class="top-nav-actions">
-        <button type="button" id="btn-open-checkin" class="icon-circle-clean" title="Check-In Harian">🎁</button>
-        <button type="button" id="btn-toggle-search" class="icon-circle-clean" title="Cari Room">🔍</button>
-        <button type="button" id="btn-open-create-room" class="home-plus-btn" title="Buat Room">🏠+</button>
+
+      <!-- 2. MOMENT (Hanya Populer dan Ikuti) -->
+      <div id="header-moment-group" class="hidden" style="width:100%;">
+        <div style="display:flex;align-items:center;width:100%;">
+          <div class="top-nav-tabs">
+            <button type="button" class="top-tab-item active" data-moment-cat="popular" onclick="switchMomentTab('popular', this)">Populer</button>
+            <button type="button" class="top-tab-item" data-moment-cat="follow" onclick="switchMomentTab('follow', this)">Ikuti</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. MESSAGE (Hanya teks Message) -->
+      <div id="header-message-group" class="hidden" style="width:100%;">
+        <div style="display:flex;align-items:center;width:100%;">
+          <span style="font-size:18px;font-weight:700;color:#ffffff;">Message</span>
+        </div>
       </div>
     </header>
 
-    <!-- Kolom Pencarian (Muncul saat ikon 🔍 ditekan) -->
+    <!-- Kolom Pencarian (Muncul saat ikon 🔍 ditekan di Beranda) -->
     <div id="lobby-search-bar" class="lobby-search-bar hidden">
       <input type="text" id="input-search-room" placeholder="Cari nama room atau ID..." />
     </div>
@@ -215,28 +237,51 @@
       <div id="room-list-grid-extra" class="room-grid-v8"></div>
     </main>
 
-    <!-- TAB 2: MOMENT -->
+    <!-- TAB 2: MOMENT (Hanya Populer & Ikuti) -->
     <main id="tab-moment" class="lobby-content hidden">
-      <div class="glass-empty-card">
-        <h3>✨ Moment Komunitas</h3>
-        <p>Bagikan foto, status suara, dan momen seru bersama teman di PanTalk.</p>
+      <div id="moment-pane-popular">
+        <div id="moment-feed-popular" class="glass-empty-card">
+          <h3>✨ Moment Populer</h3>
+          <p>Postingan moment populer akan tampil di sini.</p>
+        </div>
       </div>
-    </main>
-
-    <!-- TAB 3: MESSAGE / DM -->
-    <main id="tab-message" class="lobby-content hidden">
-      <div class="glass-empty-card">
-        <h3>💬 Pesan & Notifikasi</h3>
-        <div id="inbox-list" class="inbox-list">
-          <div class="inbox-item">
-            <strong>Sistem PanTalk</strong>
-            <span>Selamat datang! Kamu mendapatkan bonus 400.000 koin user baru.</span>
-          </div>
+      <div id="moment-pane-follow" class="hidden">
+        <div id="moment-feed-follow" class="glass-empty-card">
+          <h3>Moment yang Diikuti</h3>
+          <p>Belum ada postingan dari akun yang kamu ikuti.</p>
         </div>
       </div>
     </main>
 
-    <!-- TAB 4: PROFIL SAYA (Model v9 - Tanpa Tabel Bawah) -->
+    <!-- TAB 3: MESSAGE (2 Opsi Baca-Saja Tanpa Balas) -->
+    <main id="tab-message" class="lobby-content hidden">
+      <div class="inbox-list" style="display:flex;flex-direction:column;gap:10px;">
+        <button type="button" class="inbox-item" onclick="openSystemMessageView()" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:14px;color:#fff;cursor:pointer;">
+          <div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#0ea5e9,#22c55e);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <strong style="display:block;font-size:15px;color:#f8fafc;">Pesan Sistem</strong>
+            <span style="display:block;font-size:12px;color:#94a3b8;margin-top:2px;">Naik Level, VIP, Event, SVIP, Koin Top Up masuk &amp; Bonus koin Pengguna baru</span>
+          </div>
+          <span style="color:#64748b;font-size:18px;">›</span>
+        </button>
+
+        <button type="button" class="inbox-item" onclick="openOfficialMessageView()" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:14px;color:#fff;cursor:pointer;">
+          <img src="assets/logo-pantalk.jpg" alt="Official PanTalk" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:1.5px solid #22c55e;flex-shrink:0;" />
+          <div style="flex:1;min-width:0;">
+            <strong style="display:block;font-size:15px;color:#f8fafc;">Official PanTalk</strong>
+            <span style="display:block;font-size:12px;color:#94a3b8;margin-top:2px;">Pesan resmi mengenai fitur &amp; update</span>
+          </div>
+          <span style="color:#64748b;font-size:18px;">›</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- TAB 4: PROFIL SAYA (Tanpa Bar Atas, Edit Profil Pojok Kanan Atas Dipertahankan) -->
     <main id="tab-profile" class="lobby-content hidden profile-v9-bg">
       <div class="profile-v9-top">
         <button type="button" class="profile-v9-edit-btn" onclick="openEditProfileModal()" title="Edit Profil">✎</button>
@@ -277,20 +322,28 @@
         </div>
       </div>
 
-      <!-- Tabel Tengah 4x2 (Tanpa Tabel Bawah Sesuai Permintaan) -->
+      <!-- Tabel Menu Profil (Dompet Logo Dompet, tanpa Diamond / Room Saya / Edit Profil) -->
       <div class="profile-v9-grid-card">
-        <button type="button" class="pv9-item" onclick="openWalletModal('koin')"><span class="pv9-ico">💰</span><span>Dompet</span></button>
+        <button type="button" class="pv9-item" onclick="openWalletModal('koin')">
+          <span class="pv9-ico" style="display:flex;align-items:center;justify-content:center;">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="3" fill="#f59e0b" stroke="#fde68a" stroke-width="1.4" />
+              <path d="M2 9h20" stroke="#92400e" stroke-width="1.4" />
+              <rect x="14.5" y="11" width="6.5" height="4.5" rx="1.5" fill="#fef3c7" stroke="#b45309" stroke-width="1.2" />
+              <circle cx="17" cy="13.25" r="1" fill="#b45309" />
+            </svg>
+          </span>
+          <span>Dompet</span>
+        </button>
         <button type="button" class="pv9-item" onclick="alert('Toko segera hadir')"><span class="pv9-ico">🏪</span><span>Toko</span></button>
         <button type="button" class="pv9-item" onclick="alert('Tas segera hadir')"><span class="pv9-ico">🎒</span><span>Tas</span></button>
-        <button type="button" class="pv9-item" onclick="openWalletModal('diamond')"><span class="pv9-ico">💎</span><span>Diamond</span></button>
-        <button type="button" class="pv9-item" onclick="openMyPersonalRoom()"><span class="pv9-ico">🏠</span><span>Room Saya</span></button>
         <button type="button" class="pv9-item" onclick="alert('CP segera hadir')"><span class="pv9-ico">💕</span><span>CP</span></button>
-        <button type="button" class="pv9-item" onclick="openEditProfileModal()"><span class="pv9-ico">✏️</span><span>Edit Profil</span></button>
-        <button type="button" id="btn-logout" class="pv9-item"><span class="pv9-ico">🚪</span><span>Keluar</span></button>
       </div>
 
-      <!-- Area Kosong Panjang di Bawah Tabel Tengah untuk Teks/Fitur Tambahan Nanti -->
-      <div id="profile-empty-space" class="profile-v9-empty-space"></div>
+      <!-- Area Bawah: Tombol Keluar Teks Saja -->
+      <div id="profile-empty-space" class="profile-v9-empty-space" style="display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:180px;padding:36px 0 96px;">
+        <button type="button" id="btn-logout" style="background:transparent;border:none;color:#f87171;font-size:15px;font-weight:600;padding:10px 24px;cursor:pointer;letter-spacing:0.2px;">Keluar</button>
+      </div>
     </main>
 
     <!-- NAVIGASI BAWAH: Home | Moment | Message | Profil -->
@@ -345,17 +398,17 @@
       </div>
     </div>
 
-    <!-- MODAL CHECK-IN HARIAN (Model Gambar 1 - Hanya Logo Koin) -->
+    <!-- MODAL CHECK-IN HARIAN (Tombol X di Pojok Kanan Atas Area Hijau) -->
     <div id="checkin-modal" class="inapp-modal-backdrop hidden">
-      <div class="checkin-v9-card">
-        <div class="checkin-v9-header">
-          <h3>Check-in minggu ini</h3>
+      <div class="checkin-v9-card" style="position:relative;">
+        <div class="checkin-v9-header" style="position:relative;">
+          <button type="button" class="checkin-v9-close-x" onclick="document.getElementById('checkin-modal').classList.add('hidden')" style="position:absolute;top:10px;right:10px;left:auto;bottom:auto;transform:none;margin:0;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,0.45);background:rgba(0,0,0,0.22);color:#ffffff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;" aria-label="Tutup">✕</button>
+          <h3 style="padding:0 34px;">Check-in minggu ini</h3>
           <p id="checkin-streak-text">Sudah check-in 0 hari</p>
         </div>
         <div id="checkin-days-grid" class="checkin-v9-grid"></div>
         <button type="button" id="btn-claim-checkin" class="checkin-v9-btn">Check-in Sekarang</button>
       </div>
-      <button type="button" class="checkin-v9-close-x" onclick="document.getElementById('checkin-modal').classList.add('hidden')">✕</button>
     </div>
 
     <!-- POPUP SUKSES KLAIM CHECK-IN (Dengan Tombol X) -->
@@ -463,6 +516,18 @@
         </div>
       </div>
     </div>
+
+    <!-- MODAL PESAN BACA-SAJA (Pesan Sistem & Official PanTalk) -->
+    <div id="inbox-detail-modal" class="inapp-modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+      <div class="dark-modal-card" style="width:92%;max-width:420px;max-height:78vh;display:flex;flex-direction:column;">
+        <div class="sheet-top-row" style="margin-bottom:10px;">
+          <h4 id="inbox-detail-title">Pesan</h4>
+          <button type="button" class="close-mini-btn" onclick="document.getElementById('inbox-detail-modal').classList.add('hidden')">✕</button>
+        </div>
+        <div id="inbox-detail-list" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:120px;"></div>
+        <div id="inbox-detail-readonly-note" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);text-align:center;font-size:12px;color:#94a3b8;">Pesan ini hanya dapat dibaca dan tidak dapat dibalas.</div>
+      </div>
+    </div>
   </section>
 
   <!-- ==========================================
@@ -484,7 +549,12 @@
       <div class="room-header-right">
         <button type="button" class="header-icon-btn" onclick="openRoomShareModal()" title="Share">🔗</button>
         <button type="button" class="header-icon-btn" onclick="openRoomSettingsModal()" title="Pengaturan">⚙️</button>
-        <button type="button" class="header-icon-btn off-power-btn" onclick="openRoomExitModal()" title="Keluar / Simpan">⏻</button>
+        <button type="button" class="header-icon-btn off-power-btn" onclick="openRoomExitModal()" title="Keluar / Simpan" aria-label="Keluar atau Simpan" style="display:inline-flex;align-items:center;justify-content:center;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+            <line x1="12" y1="2" x2="12" y2="12"></line>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -733,7 +803,7 @@
   </section>
 
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="app-core.js?v=15"></script>
+  <script src="app-core.js?v=16"></script>
   <script src="firebase-m2v.js?v=1"></script>
   <script src="room-voice-game.js?v=14"></script>
 </body>
