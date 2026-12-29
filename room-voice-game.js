@@ -7,6 +7,7 @@ const AGORA_TOKEN_SERVER_URL = "";   // Isi URL Token Server (Option B) jika sud
 const DEFAULT_SEAT_COUNT = 8;
 const DEFAULT_AVATAR = "assets/logo-pantalk.jpg";
 const DEFAULT_ROOM_PHOTO = "assets/theme-default.jpg";
+const JOIN_LOG_COOLDOWN_MS = 2 * 60 * 1000; // Cooldown 2 menit anti-spam log bergabung
 
 // GIFT & COMBO CONFIG (Dikosongkan sementara)
 const COMBO_NORMAL = [];
@@ -33,6 +34,13 @@ let currentGiftCategory = "gift";
 let currentComboVal = 1;
 let currentAmpaoType = "normal";
 let selectedAmpaoTimer = "Langsung";
+
+// Penjaga state agar tidak race condition / duplikasi
+let isRoomBackgrounded = false;
+let isJoiningRoom = false;
+let isTakingSeat = false;
+let isLeavingSeat = false;
+let activeSeatRef = null;
 
 // Referensi listener Firebase agar tidak duplikat dan bersih saat keluar room
 let roomSeatsRef = null;
@@ -66,6 +74,50 @@ function safeCloseSheets() {
     return;
   }
   ["gift-drawer", "game-drawer", "extra-box-drawer", "room-settings-modal", "room-share-modal", "seat-action-modal"].forEach(hideRoomEl);
+}
+
+function updateMicButtonUI() {
+  const micBtn = document.getElementById("btn-room-mic");
+  if (!micBtn) return;
+  if (currentSeatIndex === -1) {
+    micBtn.classList.add("hidden");
+  } else {
+    micBtn.classList.remove("hidden");
+    micBtn.innerText = isMicMuted ? "🔇" : "🎙️";
+  }
+}
+
+function bindSeatOnDisconnect(roomId, seatIndex) {
+  if (activeSeatRef) {
+    activeSeatRef.onDisconnect().cancel().catch(() => {});
+  }
+  activeSeatRef = getRoomDb().ref(`rooms/${roomId}/seats/${seatIndex}`);
+  activeSeatRef.onDisconnect().remove().catch(() => {});
+}
+
+function clearSeatOnDisconnect() {
+  if (activeSeatRef) {
+    activeSeatRef.onDisconnect().cancel().catch(() => {});
+    activeSeatRef = null;
+  }
+}
+
+// Pastikan 1 UID hanya tampil di 1 kursi (ambil entri joinedAt terbaru)
+function buildUniqueSeatsMap(seatsData) {
+  const bestByUid = new Map();
+  Object.entries(seatsData || {}).forEach(([key, occ]) => {
+    if (!occ || !occ.uid) return;
+    const prev = bestByUid.get(occ.uid);
+    const ts = Number(occ.joinedAt || 0);
+    if (!prev || ts > prev.ts || (ts === prev.ts && Number(key) < Number(prev.key))) {
+      bestByUid.set(occ.uid, { key: String(key), occ, ts });
+    }
+  });
+  const result = {};
+  bestByUid.forEach(({ key, occ }) => {
+    result[key] = occ;
+  });
+  return result;
 }
 
 async function getCurrentRoomUserProfile(uid) {
@@ -144,58 +196,79 @@ window.joinVoiceRoom = async function(roomId, roomTitle, roomPhoto, ownerUid, ow
   const user = getRoomAuth().currentUser;
   if (!user) return alert("Silakan login terlebih dahulu!");
 
-  if (currentRoomId && currentRoomId !== roomId) {
-    await window.leaveVoiceRoom();
+  // Jika user kembali ke room yang masih disimpan di background, tampilkan ulang tanpa rejoin/spam chat
+  if (currentRoomId === roomId) {
+    isRoomBackgrounded = false;
+    hideRoomEl("screen-main");
+    showRoomEl("screen-room");
+    updateMicButtonUI();
+    renderMicSeats(latestSeatsData);
+    return;
   }
-  detachRoomListeners();
 
-  currentRoomId = roomId;
-  currentRoomOwnerUid = ownerUid || user.uid;
-  currentRoomOwnerId = ownerId || roomId;
-  currentSeatCount = DEFAULT_SEAT_COUNT;
-  currentMicMode = "free";
-  currentSeatIndex = -1;
-  isMicMuted = false;
-  isAgoraJoined = false;
-  latestSeatsData = {};
-  latestSeatStates = {};
-  cachedUserProfile = null;
+  if (isJoiningRoom) return;
+  isJoiningRoom = true;
 
-  const titleEl = document.getElementById("active-room-title");
-  if (titleEl) titleEl.innerText = roomTitle || "PanTalk Party Room";
-  const idEl = document.getElementById("active-room-id");
-  if (idEl) idEl.innerText = "ID: " + currentRoomOwnerId;
-  const photoEl = document.getElementById("active-room-photo");
-  if (photoEl) photoEl.src = roomPhoto || DEFAULT_ROOM_PHOTO;
-  showRoomEl("btn-follow-room");
-
-  hideRoomEl("screen-main");
-  showRoomEl("screen-room");
-  hideRoomEl("btn-room-mic");
-  renderMicSeats({});
-
-  await getCurrentRoomUserProfile(user.uid);
-
-  listenToRoomInfo(roomId);
-  listenToRoomSeats(roomId);
-  listenToRoomSeatStates(roomId);
-  listenToRoomChat(roomId);
-  sendSystemRoomChat(roomId, "bergabung ke dalam ruang suara.");
-
-  initAgoraClient();
-  if (rtcClient) {
-    try {
-      const token = await fetchAgoraToken(roomId, user.uid);
-      await rtcClient.setClientRole("audience");
-      await rtcClient.join(AGORA_APP_ID, roomId, token, user.uid);
-      isAgoraJoined = true;
-    } catch (err) {
-      console.warn("Agora join info:", err.message);
+  try {
+    if (currentRoomId && currentRoomId !== roomId) {
+      await window.leaveVoiceRoom();
     }
+    detachRoomListeners();
+
+    currentRoomId = roomId;
+    currentRoomOwnerUid = ownerUid || user.uid;
+    currentRoomOwnerId = ownerId || roomId;
+    currentSeatCount = DEFAULT_SEAT_COUNT;
+    currentMicMode = "free";
+    currentSeatIndex = -1;
+    isMicMuted = false;
+    isAgoraJoined = false;
+    isRoomBackgrounded = false;
+    latestSeatsData = {};
+    latestSeatStates = {};
+    cachedUserProfile = null;
+
+    const titleEl = document.getElementById("active-room-title");
+    if (titleEl) titleEl.innerText = roomTitle || "PanTalk Party Room";
+    const idEl = document.getElementById("active-room-id");
+    if (idEl) idEl.innerText = "ID: " + currentRoomOwnerId;
+    const photoEl = document.getElementById("active-room-photo");
+    if (photoEl) photoEl.src = roomPhoto || DEFAULT_ROOM_PHOTO;
+    showRoomEl("btn-follow-room");
+
+    hideRoomEl("screen-main");
+    showRoomEl("screen-room");
+    updateMicButtonUI();
+    renderMicSeats({});
+
+    await getCurrentRoomUserProfile(user.uid);
+    if (currentRoomId !== roomId) return;
+
+    listenToRoomInfo(roomId);
+    listenToRoomSeats(roomId);
+    listenToRoomSeatStates(roomId);
+    listenToRoomChat(roomId);
+    await sendSystemRoomChat(roomId, "bergabung ke dalam ruang suara.", true);
+
+    initAgoraClient();
+    if (rtcClient && currentRoomId === roomId) {
+      try {
+        const token = await fetchAgoraToken(roomId, user.uid);
+        if (currentRoomId !== roomId) return;
+        await rtcClient.setClientRole("audience");
+        await rtcClient.join(AGORA_APP_ID, roomId, token, user.uid);
+        isAgoraJoined = true;
+      } catch (err) {
+        console.warn("Agora join info:", err.message);
+      }
+    }
+  } finally {
+    isJoiningRoom = false;
   }
 };
 
 window.keepRoomBackground = function() {
+  isRoomBackgrounded = true;
   hideRoomEl("room-exit-modal");
   hideRoomEl("screen-room");
   showRoomEl("screen-main");
@@ -207,10 +280,14 @@ window.leaveVoiceRoom = async function() {
   if (currentRoomId && currentSeatIndex !== -1) {
     await leaveMicSeat();
   }
+  clearSeatOnDisconnect();
   if (rtcClient && isAgoraJoined) {
     try { await rtcClient.leave(); } catch (e) {}
   }
   isAgoraJoined = false;
+  isRoomBackgrounded = false;
+  isTakingSeat = false;
+  isLeavingSeat = false;
   detachRoomListeners();
   currentRoomId = null;
   currentRoomOwnerUid = null;
@@ -218,7 +295,7 @@ window.leaveVoiceRoom = async function() {
   latestSeatsData = {};
   latestSeatStates = {};
   cachedUserProfile = null;
-  hideRoomEl("btn-room-mic");
+  updateMicButtonUI();
   hideRoomEl("screen-room");
   showRoomEl("screen-main");
 };
@@ -250,6 +327,10 @@ function listenToRoomInfo(roomId) {
       const photoEl = document.getElementById("active-room-photo");
       if (photoEl) photoEl.src = info.photo;
     }
+    if (info.ownerUid && info.ownerUid !== currentRoomOwnerUid) {
+      currentRoomOwnerUid = info.ownerUid;
+      renderMicSeats(latestSeatsData);
+    }
     const nextCount = Number(info.seatCount);
     if ([8, 12, 20].includes(nextCount) && nextCount !== currentSeatCount) {
       currentSeatCount = nextCount;
@@ -265,16 +346,56 @@ function listenToRoomInfo(roomId) {
 function listenToRoomSeats(roomId) {
   roomSeatsRef = getRoomDb().ref(`rooms/${roomId}/seats`);
   roomSeatsHandler = (snap) => {
-    latestSeatsData = snap.val() || {};
+    const rawSeats = snap.val() || {};
+    latestSeatsData = rawSeats;
     const user = getRoomAuth().currentUser;
 
-    // Jika kursi user dihapus oleh owner/admin (kick), matikan mic lokal otomatis
-    if (user && currentSeatIndex !== -1) {
-      const mine = latestSeatsData[currentSeatIndex];
-      if (!mine || mine.uid !== user.uid) {
+    if (user && !isTakingSeat && !isLeavingSeat) {
+      const mySeatKeys = Object.entries(rawSeats)
+        .filter(([, occ]) => occ && occ.uid === user.uid)
+        .map(([key]) => String(key))
+        .sort((a, b) => {
+          const diff = Number(rawSeats[b]?.joinedAt || 0) - Number(rawSeats[a]?.joinedAt || 0);
+          return diff !== 0 ? diff : Number(a) - Number(b);
+        });
+
+      if (mySeatKeys.length > 0) {
+        const keepKey = (currentSeatIndex !== -1 && mySeatKeys.includes(String(currentSeatIndex)))
+          ? String(currentSeatIndex)
+          : mySeatKeys[0];
+
+        // Bersihkan kursi duplikat milik user sendiri di Firebase (mis. sisa bug lama / reload)
+        if (mySeatKeys.length > 1) {
+          const cleanupUpdates = {};
+          mySeatKeys.forEach((k) => {
+            if (k !== keepKey) cleanupUpdates[k] = null;
+          });
+          getRoomDb().ref(`rooms/${roomId}/seats`).update(cleanupUpdates).catch(() => {});
+        }
+
+        const keepIdx = Number(keepKey);
+        if (currentSeatIndex !== keepIdx) {
+          currentSeatIndex = keepIdx;
+          bindSeatOnDisconnect(roomId, keepIdx);
+
+          // Jika kursi dipulihkan setelah reload dan mic lokal belum aktif, set ke mute agar aman
+          if (!localAudioTrack) {
+            isMicMuted = true;
+            if (!rawSeats[keepKey]?.muted) {
+              getRoomDb().ref(`rooms/${roomId}/seats/${keepKey}/muted`).set(true).catch(() => {});
+            }
+          } else {
+            isMicMuted = Boolean(rawSeats[keepKey]?.muted || latestSeatStates[keepKey]?.muted);
+          }
+          updateMicButtonUI();
+        }
+      } else if (currentSeatIndex !== -1) {
+        // Kursi user dihapus oleh owner/admin (kick)
         cleanupLocalMicTrack();
+        clearSeatOnDisconnect();
         currentSeatIndex = -1;
-        hideRoomEl("btn-room-mic");
+        isMicMuted = false;
+        updateMicButtonUI();
       }
     }
 
@@ -292,8 +413,7 @@ function listenToRoomSeatStates(roomId) {
       if (localAudioTrack) {
         try { await localAudioTrack.setEnabled(false); } catch (e) {}
       }
-      const micBtn = document.getElementById("btn-room-mic");
-      if (micBtn) micBtn.innerText = "🔇";
+      updateMicButtonUI();
     }
     renderMicSeats(latestSeatsData);
   };
@@ -306,11 +426,12 @@ function renderMicSeats(seatsData) {
   grid.className = "seat-grid-container seats-" + currentSeatCount;
   grid.innerHTML = "";
 
+  const uniqueSeats = buildUniqueSeatsMap(seatsData);
   const user = getRoomAuth().currentUser;
   const isOwner = Boolean(user && user.uid === currentRoomOwnerUid);
 
   for (let i = 0; i < currentSeatCount; i++) {
-    const occ = seatsData[i];
+    const occ = uniqueSeats[String(i)];
     const st = latestSeatStates[i] || {};
     const seatEl = document.createElement("div");
     seatEl.className = "mic-seat" + (occ ? " occupied" : "");
@@ -390,7 +511,7 @@ window.ownerSeatAction = async function(act) {
   if (!currentRoomId || selectedSeatIndex < 0) return;
 
   const idx = selectedSeatIndex;
-  const occ = latestSeatsData[idx];
+  const occ = buildUniqueSeatsMap(latestSeatsData)[String(idx)];
   const st = latestSeatStates[idx] || {};
   const user = getRoomAuth().currentUser;
 
@@ -428,7 +549,7 @@ window.ownerSeatAction = async function(act) {
       return;
     }
     if (act === "invite") {
-      await sendSystemRoomChat(currentRoomId, `mengundang pendengar naik ke Kursi No. ${idx + 1}.`);
+      await sendSystemRoomChat(currentRoomId, `mengundang pendengar naik ke Kursi No. ${idx + 1}.`, false);
     }
   } catch (err) {
     alert("Aksi kursi gagal: " + err.message);
@@ -448,40 +569,55 @@ function cleanupLocalMicTrack() {
 
 async function takeMicSeat(seatIndex) {
   const user = getRoomAuth().currentUser;
-  if (!user || !currentRoomId) return;
+  if (!user || !currentRoomId || isTakingSeat) return;
 
-  if (currentSeatIndex !== -1 && currentSeatIndex !== seatIndex) {
-    await leaveMicSeat();
-  }
+  isTakingSeat = true;
+  const targetRoomId = currentRoomId;
 
   try {
     const p = await getCurrentRoomUserProfile(user.uid);
-    const isSeatMuted = Boolean(latestSeatStates[seatIndex]?.muted);
+    if (currentRoomId !== targetRoomId) return;
 
-    await getRoomDb().ref(`rooms/${currentRoomId}/seats/${seatIndex}`).set({
+    const isSeatMuted = Boolean(latestSeatStates[seatIndex]?.muted);
+    const updates = {};
+
+    // Hapus semua kursi lama milik UID ini agar tidak pernah dobel
+    Object.entries(latestSeatsData || {}).forEach(([k, occ]) => {
+      if (occ && occ.uid === user.uid && String(k) !== String(seatIndex)) {
+        updates[k] = null;
+      }
+    });
+    if (currentSeatIndex !== -1 && currentSeatIndex !== seatIndex) {
+      updates[String(currentSeatIndex)] = null;
+    }
+
+    updates[String(seatIndex)] = {
       uid: user.uid,
       pantalkId: p.pantalkId,
       name: p.name,
       avatar: p.avatar,
       muted: isSeatMuted,
       joinedAt: Date.now()
-    });
+    };
+
+    await getRoomDb().ref(`rooms/${targetRoomId}/seats`).update(updates);
+    if (currentRoomId !== targetRoomId) return;
 
     currentSeatIndex = seatIndex;
     isMicMuted = isSeatMuted;
-
-    const micBtn = document.getElementById("btn-room-mic");
-    if (micBtn) {
-      micBtn.classList.remove("hidden");
-      micBtn.innerText = isMicMuted ? "🔇" : "🎙️";
-    }
+    bindSeatOnDisconnect(targetRoomId, seatIndex);
+    updateMicButtonUI();
 
     if (rtcClient && isAgoraJoined && window.AgoraRTC) {
       try {
         await rtcClient.setClientRole("host");
-        localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: "speech_low_latency" });
-        if (isMicMuted) await localAudioTrack.setEnabled(false);
-        await rtcClient.publish([localAudioTrack]);
+        if (!localAudioTrack) {
+          localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: "speech_low_latency" });
+          await localAudioTrack.setEnabled(!isMicMuted);
+          await rtcClient.publish([localAudioTrack]);
+        } else {
+          await localAudioTrack.setEnabled(!isMicMuted);
+        }
       } catch (audioErr) {
         console.warn("Mikrofon Agora belum aktif:", audioErr.message);
       }
@@ -490,35 +626,69 @@ async function takeMicSeat(seatIndex) {
     }
   } catch (err) {
     alert("Gagal naik ke kursi mic: " + err.message);
+  } finally {
+    isTakingSeat = false;
   }
 }
 
 async function leaveMicSeat() {
-  cleanupLocalMicTrack();
-  const seatToClear = currentSeatIndex;
-  currentSeatIndex = -1;
-  isMicMuted = false;
-  hideRoomEl("btn-room-mic");
+  if (isLeavingSeat) return;
+  isLeavingSeat = true;
 
-  if (currentRoomId && seatToClear !== -1) {
-    try {
-      await getRoomDb().ref(`rooms/${currentRoomId}/seats/${seatToClear}`).remove();
-    } catch (e) {}
+  try {
+    cleanupLocalMicTrack();
+    clearSeatOnDisconnect();
+
+    const user = getRoomAuth().currentUser;
+    const roomIdToClear = currentRoomId;
+    const seatToClear = currentSeatIndex;
+    currentSeatIndex = -1;
+    isMicMuted = false;
+    updateMicButtonUI();
+
+    if (roomIdToClear) {
+      const updates = {};
+      if (seatToClear !== -1) updates[String(seatToClear)] = null;
+      if (user) {
+        Object.entries(latestSeatsData || {}).forEach(([k, occ]) => {
+          if (occ && occ.uid === user.uid) updates[k] = null;
+        });
+      }
+      if (Object.keys(updates).length) {
+        try {
+          await getRoomDb().ref(`rooms/${roomIdToClear}/seats`).update(updates);
+        } catch (e) {}
+      }
+    }
+  } finally {
+    isLeavingSeat = false;
   }
 }
 
 window.toggleRoomMic = async function() {
   if (currentSeatIndex === -1 || !currentRoomId) return;
-  if (!isMicMuted && latestSeatStates[currentSeatIndex]?.muted) {
+  if (isMicMuted && latestSeatStates[currentSeatIndex]?.muted) {
     alert("Mikrofon pada kursi ini sedang di-mute oleh pemilik room.");
     return;
   }
+
   isMicMuted = !isMicMuted;
-  if (localAudioTrack) {
+
+  if (!isMicMuted && !localAudioTrack && rtcClient && isAgoraJoined && window.AgoraRTC) {
+    try {
+      await rtcClient.setClientRole("host");
+      localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: "speech_low_latency" });
+      await rtcClient.publish([localAudioTrack]);
+    } catch (audioErr) {
+      isMicMuted = true;
+      console.warn("Mikrofon Agora belum aktif:", audioErr.message);
+      alert("Gagal mengaktifkan mikrofon: " + audioErr.message);
+    }
+  } else if (localAudioTrack) {
     try { await localAudioTrack.setEnabled(!isMicMuted); } catch (e) {}
   }
-  const micBtn = document.getElementById("btn-room-mic");
-  if (micBtn) micBtn.innerText = isMicMuted ? "🔇" : "🎙️";
+
+  updateMicButtonUI();
   try {
     await getRoomDb().ref(`rooms/${currentRoomId}/seats/${currentSeatIndex}/muted`).set(isMicMuted);
   } catch (e) {}
@@ -568,9 +738,12 @@ window.moderateRoomUser = async (act) => {
   hideRoomEl("user-profile-popup");
   if (!currentRoomId || !selectedTargetUser) return;
   if (act === "kick" || act === "ban") {
-    const entry = Object.entries(latestSeatsData).find(([, v]) => v && v.uid === selectedTargetUser.uid);
-    if (entry) {
-      try { await getRoomDb().ref(`rooms/${currentRoomId}/seats/${entry[0]}`).remove(); } catch (e) {}
+    const updates = {};
+    Object.entries(latestSeatsData || {}).forEach(([k, v]) => {
+      if (v && v.uid === selectedTargetUser.uid) updates[k] = null;
+    });
+    if (Object.keys(updates).length) {
+      try { await getRoomDb().ref(`rooms/${currentRoomId}/seats`).update(updates); } catch (e) {}
     }
     alert(act === "ban" ? "User di-banned dari room ini." : "User diturunkan dari kursi.");
   }
@@ -655,7 +828,7 @@ window.saveRoomSettings = async () => {
   hideRoomEl("room-settings-modal");
 };
 
-// CHAT ROOM (XSS-Safe)
+// CHAT ROOM (XSS-Safe + Anti-Spam Join)
 function bindRoomChatForm() {
   const form = document.getElementById("room-chat-form");
   if (!form || form.dataset.bound === "1") return;
@@ -705,14 +878,48 @@ function listenToRoomChat(roomId) {
   roomChatRef.on("value", roomChatHandler, (err) => console.warn("Room chat error:", err.message));
 }
 
-async function sendSystemRoomChat(roomId, text) {
+async function shouldSendJoinLog(roomId, uid, fullMessageText) {
+  const key = `pt_join_log_${roomId}_${uid}`;
+  try {
+    const lastTs = Number(sessionStorage.getItem(key) || 0);
+    if (lastTs && Date.now() - lastTs < JOIN_LOG_COOLDOWN_MS) {
+      return false;
+    }
+  } catch (e) {}
+
+  try {
+    const lastSnap = await getRoomDb().ref(`rooms/${roomId}/messages`).limitToLast(1).once("value");
+    let isDuplicateTail = false;
+    lastSnap.forEach((child) => {
+      const m = child.val() || {};
+      if (m.isSystem && m.sender === "Sistem" && String(m.text || "") === fullMessageText) {
+        isDuplicateTail = true;
+      }
+    });
+    if (isDuplicateTail) return false;
+  } catch (e) {}
+
+  return true;
+}
+
+async function sendSystemRoomChat(roomId, text, isJoinLog = false) {
   const user = getRoomAuth().currentUser;
   if (!user || !roomId) return;
   try {
     const p = await getCurrentRoomUserProfile(user.uid);
+    const fullText = `${p.name} ${text}`;
+
+    if (isJoinLog) {
+      const allowed = await shouldSendJoinLog(roomId, user.uid, fullText);
+      if (!allowed || currentRoomId !== roomId) return;
+      try {
+        sessionStorage.setItem(`pt_join_log_${roomId}_${user.uid}`, String(Date.now()));
+      } catch (e) {}
+    }
+
     await getRoomDb().ref(`rooms/${roomId}/messages`).push({
       sender: "Sistem",
-      text: `${p.name} ${text}`,
+      text: fullText,
       isSystem: true,
       timestamp: Date.now()
     });
